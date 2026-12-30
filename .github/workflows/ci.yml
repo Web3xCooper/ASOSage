@@ -102,20 +102,6 @@ jobs:
       - run: pnpm --filter api run db:deploy
       - run: pnpm --filter api test:e2e --bail=0 --shard=${{ matrix.shard }}/${{ needs.test-matrix.outputs.api-total }}
 
-  e2e:
-    needs: e2e-shard
-    if: always()
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
-    steps:
-      - name: Require every shard to pass
-        env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
-        run: |
-          for result in $RESULTS; do
-            test "$result" = success
-          done
-
   isolation:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -310,6 +296,9 @@ jobs:
       - run: pnpm --filter api run test:shutdown
 
   pipeline-benchmark:
+    # Reserve runner slots for the test matrices regardless of job durations.
+    needs: [checks, openapi-drift]
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -338,6 +327,9 @@ jobs:
         run: pnpm run bench:stack:down
 
   backup-drill:
+    # Reserve runner slots for the test matrices regardless of job durations.
+    needs: [checks, openapi-drift]
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -433,19 +425,17 @@ jobs:
           path: apps/web/playwright-report
           retention-days: 7
 
-  web-e2e:
-    needs: web-e2e-suite
+  e2e:
+    needs: [e2e-shard, web-e2e-suite]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - name: Require every web job to pass
+      - name: Require both test matrices to pass
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
-        run: |
-          for result in $RESULTS; do
-            test "$result" = success
-          done
+          API_RESULT: ${{ needs.e2e-shard.result }}
+          WEB_RESULT: ${{ needs.web-e2e-suite.result }}
+        run: test "$API_RESULT" = success && test "$WEB_RESULT" = success
 
   compose-smoke:
     runs-on: ubuntu-latest
