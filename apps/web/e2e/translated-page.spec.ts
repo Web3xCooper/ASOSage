@@ -283,7 +283,7 @@ test("a translated reviews page opens each of its filters", async ({
 const PLAIN_LIST = "focus timer\ndeep work\n";
 
 test.describe("a translated import dialog", () => {
-  test.describe.configure({ mode: "serial" });
+  test.describe.configure({ mode: "default" });
 
   test.beforeEach(async ({ request }) => {
     await resetImportKeywords(request);
@@ -355,7 +355,7 @@ const flipped = (
     delta,
     movement: delta < 0 ? "up" : "down",
     titleMatch: "none",
-    placement: undefined,
+    placement: "none",
   };
 };
 
@@ -995,6 +995,7 @@ test("a translated setup page chooses a goal", async ({ page, context }) => {
   await startedSetup(context, "app-1");
   await seedChecklist(context, "partial");
   await page.goto("/apps/app-1/setup");
+  await page.getByText("Your goal (optional)", { exact: true }).click();
   const research = await hydrated(
     page.getByRole("button", { name: /^Research an idea/i }),
   );
