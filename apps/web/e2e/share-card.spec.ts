@@ -727,7 +727,9 @@ test.describe("position history", () => {
       .dispatchEvent("mousedown", { button: 0 });
     await expect(keywordDialog(page)).toBeHidden();
     await expect(shareIcon(page)).toHaveCount(0);
-    await page.getByRole("heading", { level: 1 }).click();
+    await page
+      .locator('[data-slot="sidebar-inset"] > header')
+      .click({ position: { x: 4, y: 4 } });
 
     await expect(popover(page)).toBeHidden();
   });

@@ -144,6 +144,7 @@
   "bulkActions": "Bulk actions",
   "done": "Done",
   "snooze": "Snooze",
+  "snoozeForDays": "Snooze {days} days",
   "clearSelection": "Clear selection",
   "actions": "Actions",
   "readTheSampleReviews": "Read the sample reviews",

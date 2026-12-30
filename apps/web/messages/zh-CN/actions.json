@@ -144,6 +144,7 @@
   "bulkActions": "批量操作",
   "done": "已完成",
   "snooze": "暂缓",
+  "snoozeForDays": "暂缓 {days} 天",
   "clearSelection": "清除选择",
   "actions": "待办事项",
   "readTheSampleReviews": "阅读评论示例",
