@@ -9,6 +9,20 @@ export const UPSTREAM_RELEASES: readonly Release[] = [
 
 export const OPEN_SOURCE_RELEASES: readonly Release[] = [
   {
+    version: "0.0.3",
+    date: "2026-12-30",
+    title: "See what happened in an AppTweak refresh",
+    summary:
+      "See which requests started, what data was saved and how many credits AppTweak reported.",
+    changes: [
+      {
+        kind: "fixed",
+        title: "Keep updates even when the charge is unknown",
+        text: "A refresh keeps usable data and explains what failed. Recheck an uncertain charge without sending another paid request.",
+      },
+    ],
+  },
+  {
     version: "0.0.2",
     date: "2026-12-30",
     title: "More reliable loading and downloads",
