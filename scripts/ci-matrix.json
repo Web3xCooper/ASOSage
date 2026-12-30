@@ -25,12 +25,8 @@
         "projects": "--project=app --shard=5/5"
       },
       {
-        "suite": "states",
-        "projects": "--project=actions --project=actions-queue --project=actions-sheet --project=actions-double-click --project=actions-states --no-deps --workers=1"
-      },
-      {
-        "suite": "webkit",
-        "projects": "--project=webkit"
+        "suite": "states-webkit",
+        "projects": "--project=actions --project=actions-queue --project=actions-sheet --project=actions-double-click --project=actions-states --project=webkit --no-deps --workers=1"
       }
     ]
   }
