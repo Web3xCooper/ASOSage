@@ -21,7 +21,7 @@ const MOCK_API_URL = `http://localhost:${process.env.MOCK_API_PORT ?? 4100}`;
 const KEYWORDS = "/apps/app-1/keywords";
 const DISCOVERED = `${KEYWORDS}?tab=discovered`;
 
-test.describe.configure({ mode: "serial" });
+test.describe.configure({ mode: "default" });
 
 test.beforeEach(async ({ request }) => {
   for (const id of ["app-1", APP_GP_DETAIL.id, DISCOVERY_PAGED_APP]) {
@@ -704,8 +704,11 @@ test.describe("discovery actions", () => {
       )
     ).focus();
 
+    const stateTabs = states(page);
+    await expect(stateTabs).toHaveAttribute("tabindex", "0");
+
     for (const next of [
-      states(page).getByRole("tab", { name: "All 9" }),
+      stateTabs.getByRole("tab", { name: "All 9" }),
       page.getByRole("switch", { name: "Auto-track ranked" }),
       control(page, "Refresh discoveries"),
       control(page, "Track recommended (9)"),
