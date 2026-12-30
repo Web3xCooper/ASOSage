@@ -29,7 +29,7 @@ Open work for a Claude Code cloud session with the **Agent task** template; the 
 - A `community` pull request labelled `unclaimed` or `waiting for author` and idle for 14 days gets `stale`, and closes 7 days later. Drafts and pull requests waiting on a maintainer are never closed this way.
 - Close pull requests opened in bulk or by an unattended agent.
 
-On a public repository GitHub blocks `pull_request_target` unless an Actions event policy allows it, and a blocked run ends in `startup_failure` before any job is created. Settings > Actions > Policies holds the repository policy named `Allow Issue claims workflow events`, scoped to `.github/workflows/issue-claims.yml` and allowing `issue_comment`, `schedule`, `workflow_dispatch` and `pull_request_target`. Keep that policy when moving the workflow. The workflow never checks out or executes pull request code, so its elevated token only reads pull request metadata and writes issue labels and comments.
+On a public repository GitHub blocks `pull_request_target` unless an Actions event policy allows it, and a blocked run ends in `startup_failure` before any job is created. Settings > Actions > Policies holds the repository policy named `Allow Issue claims workflow events`, scoped to `.github/workflows/issue-claims.yml` and allowing `issue_comment`, `schedule`, `workflow_dispatch` and `pull_request_target`. If the workflow moves, update the policy's path scope to the new file name. The workflow never checks out or executes pull request code, so its elevated token only reads issues and pull requests and manages their assignments, labels, comments and stale state.
 
 ## Releases
 
