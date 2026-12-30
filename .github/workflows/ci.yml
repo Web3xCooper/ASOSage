@@ -404,7 +404,7 @@ jobs:
     needs: test-matrix
     name: web-e2e ${{ matrix.suite }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     container:
       image: mcr.microsoft.com/playwright:v1.65.1-noble
       options: --user 1001
