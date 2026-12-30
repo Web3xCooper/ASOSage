@@ -9,6 +9,19 @@ export const UPSTREAM_RELEASES: readonly Release[] = [
 
 export const OPEN_SOURCE_RELEASES: readonly Release[] = [
   {
+    version: "0.1.0",
+    date: "2026-12-30",
+    title: "Read the terms and privacy policy before signing in",
+    summary: "Both documents are now linked from the sign-in page.",
+    changes: [
+      {
+        kind: "new",
+        title: "Legal links on the sign-in page",
+        text: "Open the Terms of Service and Privacy Policy from the sign-in page in English or Simplified Chinese.",
+      },
+    ],
+  },
+  {
     version: "0.0.3",
     date: "2026-12-30",
     title: "See what happened in an AppTweak refresh",
