@@ -1,0 +1,75 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+
+const SHORTCUTS: ReadonlyArray<[string[], string]> = [
+  [["j", "↓"], "Focus the next action"],
+  [["k", "↑"], "Focus the previous action"],
+  [["Enter", "o"], "Open the focused action"],
+  [["d"], "Mark the focused action done"],
+  [["s"], "Snooze the focused action"],
+  [["Shift", "D"], "Dismiss the focused action"],
+  [["x"], "Select the focused action"],
+  [["/"], "Search actions"],
+  [["?"], "Show these shortcuts"],
+  [["Esc"], "Clear the selection"],
+];
+
+export function ActionShortcutsDialog({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const translate = useTranslations("actions");
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{translate("keyboardShortcuts")}</DialogTitle>
+          <DialogDescription>
+            {translate("actionShortcutsDialogWorkTheQueueWithoutTheMouse")}
+          </DialogDescription>
+        </DialogHeader>
+        <table className="w-full text-body">
+          <caption className="sr-only">
+            {translate("actionCenterKeyboardShortcuts")}
+          </caption>
+          <thead className="sr-only">
+            <tr>
+              <th scope="col">{translate("keys")}</th>
+              <th scope="col">{translate("action")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {SHORTCUTS.map(([keys, label]) => (
+              <tr key={label} className="border-b last:border-0">
+                <td className="py-2 pr-4">
+                  <span className="flex gap-1">
+                    {keys.map((key) => (
+                      <kbd
+                        key={key}
+                        className="rounded-sm border bg-muted px-1.5 font-mono text-caption"
+                      >
+                        {key}
+                      </kbd>
+                    ))}
+                  </span>
+                </td>
+                <td className="py-2">{label}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </DialogContent>
+    </Dialog>
+  );
+}

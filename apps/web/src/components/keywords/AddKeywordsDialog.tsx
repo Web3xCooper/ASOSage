@@ -1,0 +1,191 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import { useMemo, useState, type ReactNode } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Loader2 } from "lucide-react";
+import { toast } from "sonner";
+import {
+  isStorefront,
+  KEYWORD_BULK_ADD_LIMIT,
+  type Store,
+} from "@asobeast/shared";
+import { CountrySelect } from "@/components/CountrySelect";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogBody,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { addKeywords, ApiError } from "@/lib/api";
+import { invalidateKeywordMutation, keywordsOptions } from "@/lib/queries";
+import { addedToast, newKeywords, parseKeywords } from "./keyword-entry";
+import { MarketAvailabilityNotice } from "./MarketAvailabilityNotice";
+
+export function AddKeywordsDialog({
+  appId,
+  store,
+  country,
+  children,
+}: {
+  appId: string;
+  store: Store;
+  country: string;
+  children: ReactNode;
+}) {
+  const translate = useTranslations("keywords");
+  const common = useTranslations("common");
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [raw, setRaw] = useState("");
+  const [market, setMarket] = useState(country);
+  const [error, setError] = useState<string | null>(null);
+  const chips = useMemo(() => parseKeywords(raw), [raw]);
+  const validMarket = isStorefront(store, market);
+
+  const mutation = useMutation({
+    mutationFn: async (list: string[]) => {
+      const tracked = await queryClient
+        .fetchQuery({
+          ...keywordsOptions(appId, market),
+          networkMode: "always",
+        })
+        .catch(() => null);
+      await addKeywords(appId, list, market);
+      return tracked && newKeywords(list, tracked).length;
+    },
+    onSuccess: (added, list) => {
+      invalidateKeywordMutation(queryClient, appId);
+      setOpen(false);
+      toast.success(...addedToast(added, list.length));
+    },
+    onError: (err) =>
+      setError(
+        err instanceof ApiError
+          ? err.envelope.message
+          : "Could not add keywords",
+      ),
+  });
+
+  function onOpenChange(next: boolean) {
+    setOpen(next);
+    if (next) {
+      setMarket(country);
+    } else {
+      setRaw("");
+      setError(null);
+      mutation.reset();
+    }
+  }
+
+  function submit() {
+    setError(null);
+    if (chips.length > KEYWORD_BULK_ADD_LIMIT) {
+      setError(
+        `One request may add ${KEYWORD_BULK_ADD_LIMIT} keywords, so split these ${chips.length}`,
+      );
+      return;
+    }
+    mutation.mutate(chips);
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogTrigger asChild>{children}</DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{translate("addKeywords")}</DialogTitle>
+          <DialogDescription>{translate("addDescription")}</DialogDescription>
+        </DialogHeader>
+
+        <DialogBody className="gap-3">
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="add-keywords-market">
+              {translate("marketLabel")}
+            </Label>
+            <CountrySelect
+              id="add-keywords-market"
+              store={store}
+              value={market}
+              onChange={setMarket}
+              ariaLabel={translate("addMarketLabel")}
+            />
+            <MarketAvailabilityNotice
+              appId={appId}
+              store={store}
+              country={market}
+            />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="add-keywords-text">
+              {translate("keywordsLabel")}
+            </Label>
+            <Textarea
+              id="add-keywords-text"
+              value={raw}
+              onChange={(event) => {
+                setRaw(event.target.value);
+                setError(null);
+              }}
+              rows={4}
+              spellCheck={false}
+              autoComplete="off"
+              placeholder={translate("addPlaceholder")}
+              autoFocus
+              aria-invalid={error !== null}
+            />
+          </div>
+          {chips.length > 0 ? (
+            <div className="flex flex-wrap gap-1.5">
+              {chips.map((chip) => (
+                <Badge key={chip} variant="secondary">
+                  {chip}
+                </Badge>
+              ))}
+            </div>
+          ) : null}
+          <p className="numeric text-caption text-muted-foreground">
+            {translate("addReady", {
+              quantity: chips.length,
+              count: String(chips.length),
+              limit: String(KEYWORD_BULK_ADD_LIMIT),
+            })}
+          </p>
+          {error ? (
+            <p role="alert" className="text-body text-destructive">
+              {error}
+            </p>
+          ) : null}
+        </DialogBody>
+
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button variant="outline">
+              <span>{common("cancel")}</span>
+            </Button>
+          </DialogClose>
+          <Button
+            disabled={mutation.isPending || chips.length === 0 || !validMarket}
+            onClick={submit}
+          >
+            {mutation.isPending ? <Loader2 className="animate-spin" /> : null}
+            <span>
+              {mutation.isPending
+                ? translate("addingKeywords")
+                : translate("addKeywords")}
+            </span>
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

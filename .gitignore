@@ -1,0 +1,41 @@
+node_modules/
+dist/
+.next/
+.turbo/
+coverage/
+.env
+.env.*
+!.env.example
+!**/.env.example
+!apps/api/test/.env.test
+*.pem
+*.p8
+*.p12
+*.key
+*.log
+.DS_Store
+# Local agent and editor state. .claude/settings.json is committed: it is
+# what carries the SessionStart hook into a Claude Code cloud session.
+# .claude/rules/ holds the detailed agent rules the root AGENTS.md indexes.
+.claude/*
+!.claude/settings.json
+!.claude/rules/
+.cursor
+.aider*
+/plan/
+apps/web/e2e/__baseline__/
+proxy
+qa
+keys
+
+/raw/
+apps/api/test/fixtures/stripe/raw/
+# Playwright CLI output (may contain credentials)
+.playwright-cli/
+.playwright
+.agent-screenshots/
+apps/api/test/bench/out/
+apps/web/bench-results/
+apps/web/e2e-bench/.auth/
+reports
+research_notes

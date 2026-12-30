@@ -1,0 +1,80 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
+import { CrossTenantAccess } from '../common/tenancy/cross-tenant-access';
+import { ACCOUNT_MAIL_CHANNEL, MailerService } from '../alerts/mailer.service';
+import type { AccountMail } from './account-mail';
+import { workspaceOwnerEmail } from '../auth/workspace-owner';
+import { billingNoticeEmail } from './billing-notice-email';
+
+export const ACCOUNT_CHANNEL = ACCOUNT_MAIL_CHANNEL;
+
+export type NoticeOutcome = 'delivered' | 'skipped' | 'failed';
+
+export function noticeSettled(outcome: NoticeOutcome): boolean {
+  return outcome !== 'failed';
+}
+
+@Injectable()
+export class AccountNotifier {
+  private readonly logger = new Logger(AccountNotifier.name);
+
+  constructor(
+    private readonly mailer: MailerService,
+    private readonly prisma: PrismaService,
+    private readonly crossTenant: CrossTenantAccess,
+  ) {}
+
+  notify(
+    workspaceId: string,
+    event: string,
+    mail: AccountMail,
+  ): Promise<NoticeOutcome> {
+    return this.crossTenant.becauseThisWorkIsNotOwnedByOneWorkspace(
+      'an account email is addressed to an owner, not scoped to a request',
+      () => this.deliver(workspaceId, event, mail),
+    );
+  }
+
+  private async deliver(
+    workspaceId: string,
+    event: string,
+    mail: AccountMail,
+  ): Promise<NoticeOutcome> {
+    const recipient = await workspaceOwnerEmail(this.prisma, workspaceId);
+    if (!recipient || !this.mailer.enabled) {
+      this.logger.log(
+        `workspace ${workspaceId} has no way to receive ${event}; recording it unsent`,
+      );
+      await this.record(event, 'skipped', 'no owner email or no smtp');
+      return 'skipped';
+    }
+
+    try {
+      const email = await billingNoticeEmail(mail, this.mailer.origin);
+      await this.mailer.send({ to: recipient, ...email });
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      this.logger.error(`${event} to ${recipient} failed: ${detail}`);
+      await this.record(event, 'failed', detail);
+      return 'failed';
+    }
+
+    await this.record(event, 'delivered', null).catch((error: unknown) =>
+      this.logger.error(
+        `${event} for workspace ${workspaceId} was sent but not recorded`,
+        error,
+      ),
+    );
+    return 'delivered';
+  }
+
+  private async record(
+    event: string,
+    status: string,
+    detail: string | null,
+  ): Promise<void> {
+    await this.prisma.alertDelivery.create({
+      data: { channel: ACCOUNT_CHANNEL, event, status, detail, attempt: 1 },
+    });
+  }
+}

@@ -1,0 +1,51 @@
+name: Self-hosting problem
+description: Get help diagnosing an ASO Sage deployment.
+title: "ops: "
+labels:
+  - needs triage
+  - self-hosting
+body:
+  - type: markdown
+    attributes:
+      value: A question about how to deploy or configure ASO Sage belongs in [Q&A](https://github.com/Web3xCooper/ASOSage/discussions/categories/q-a). Open this issue for a deployment that fails although it follows the documentation.
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: Deployment method
+      options:
+        - Docker Compose
+        - Manual
+    validations:
+      required: true
+  - type: textarea
+    id: compose-ps
+    attributes:
+      label: docker compose ps output
+      description: Enter not applicable for a manual deployment.
+      render: shell
+    validations:
+      required: true
+  - type: input
+    id: health-check
+    attributes:
+      label: Failing health check
+      placeholder: api, web, postgres, or redis
+    validations:
+      required: true
+  - type: dropdown
+    id: compose-config
+    attributes:
+      label: Does docker compose config pass?
+      options:
+        - "Yes"
+        - "No"
+        - Not applicable
+    validations:
+      required: true
+  - type: checkboxes
+    id: secrets
+    attributes:
+      label: Secret safety
+      options:
+        - label: I have not pasted AUTH_SECRET, POSTGRES_PASSWORD, or an asob_ token into this public issue.
+          required: true

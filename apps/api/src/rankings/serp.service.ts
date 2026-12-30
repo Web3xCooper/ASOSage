@@ -1,0 +1,289 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  SerpEntryItem,
+  SerpExitItem,
+  SerpMovers,
+  SerpSnapshot,
+} from '@asobeast/shared';
+import {
+  AuthorizedKeyword,
+  TrackedKeywordAccess,
+} from '../keywords/tracked-keyword.access';
+import { PrismaService } from '../prisma/prisma.service';
+import { SerpMoversQueryDto } from './dto/serp-movers-query.dto';
+import { SerpQueryDto } from './dto/serp-query.dto';
+import { followedSecondLines } from './followed-second-lines';
+import {
+  keptShortDescriptions,
+  SecondLines,
+  withKeptShortDescriptions,
+} from './play-short-descriptions';
+import {
+  appsByStoreAppId,
+  DAY_MS,
+  FollowedApp,
+  FollowedRecord,
+  followedRecords,
+  preferredRecords,
+  toDateKey,
+  utcDay,
+  utcToday,
+} from './rankings.support';
+import { serpExits, serpMovement } from './serp-history';
+import { detectEntrants } from './serp-movers';
+import { listingJudge } from './serp-listing-judge';
+import { loadSerpSnapshotDays } from './serp-snapshot-days';
+import { titleJudge } from './serp-title-match';
+
+type SerpRole = Pick<SerpEntryItem, 'appId' | 'isCompetitor'>;
+
+const MOVERS_LIMIT = 50;
+const SERP_DATE_LIMIT = 365;
+
+const seenOnOf = (
+  day: string | undefined,
+): Pick<SerpEntryItem, 'shortDescriptionSeenOn'> =>
+  day === undefined ? {} : { shortDescriptionSeenOn: day };
+
+const roleIn =
+  (known: Map<string, FollowedApp>) =>
+  (storeAppId: string): SerpRole => {
+    const app = known.get(storeAppId);
+    return {
+      appId: app?.id ?? null,
+      isCompetitor: app?.isCompetitor ?? false,
+    };
+  };
+
+interface SerpEntrant {
+  date: string;
+  keywordId: string;
+  position: number;
+  storeAppId: string;
+  title: string;
+}
+
+const newestEntrants = (entrants: readonly SerpEntrant[]): SerpEntrant[] =>
+  [...entrants]
+    .sort((a, b) =>
+      a.date === b.date
+        ? a.position - b.position
+        : b.date.localeCompare(a.date),
+    )
+    .slice(0, MOVERS_LIMIT);
+
+@Injectable()
+export class SerpService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly trackedKeywords: TrackedKeywordAccess,
+  ) {}
+
+  async serp(keywordId: string, query: SerpQueryDto): Promise<SerpSnapshot> {
+    const keyword = await this.trackedKeywords.require(keywordId);
+    const dates = await this.capturedDates(keywordId);
+    const shown = query.date ?? dates[0] ?? null;
+    if (shown === null) {
+      return {
+        keywordId,
+        text: keyword.text,
+        date: null,
+        entries: [],
+        comparedTo: null,
+        exits: [],
+        dates,
+      };
+    }
+
+    const { rows, comparedTo, earlier } = await this.comparedDays(
+      keywordId,
+      shown,
+    );
+    const entries = serpMovement(rows, earlier);
+    const exits = serpExits(rows, earlier);
+    const records = await followedRecords(this.prisma, keyword.store, [
+      ...new Set([...rows, ...exits].map((row) => row.storeAppId)),
+    ]);
+    const roleOf = roleIn(preferredRecords(records, keyword.country));
+    const { lines, seenOn } = await this.secondLinesOf(
+      keyword,
+      rows,
+      records,
+      shown,
+    );
+    const judgeTitle = titleJudge(keyword.text);
+    const judgeListing = listingJudge(keyword.store, keyword.text, lines);
+
+    return {
+      keywordId,
+      text: keyword.text,
+      date: shown,
+      entries: entries.map((entry): SerpEntryItem => ({
+        position: entry.position,
+        storeAppId: entry.storeAppId,
+        title: entry.title,
+        developer: entry.developer,
+        ratingAvg: entry.ratingAvg,
+        ratingCount: entry.ratingCount,
+        ...roleOf(entry.storeAppId),
+        iconUrl: entry.iconUrl,
+        ...judgeTitle(entry.title),
+        ...judgeListing(entry),
+        ...seenOnOf(seenOn.get(entry.storeAppId)),
+        previous: entry.previous,
+        delta: entry.delta,
+        movement: entry.movement,
+      })),
+      comparedTo,
+      exits: exits.map((exit): SerpExitItem => ({
+        previous: exit.previous,
+        storeAppId: exit.storeAppId,
+        title: exit.title,
+        developer: exit.developer,
+        iconUrl: exit.iconUrl,
+        ...roleOf(exit.storeAppId),
+      })),
+      dates,
+    };
+  }
+
+  private async comparedDays(keywordId: string, shown: string) {
+    const [rows, previousDay] = await Promise.all([
+      this.serpDay(keywordId, shown),
+      this.capturedDayBefore(keywordId, shown),
+    ]);
+    const comparedTo = rows.length > 0 ? previousDay : null;
+    const earlier = comparedTo
+      ? await this.serpDay(keywordId, comparedTo)
+      : null;
+    return { rows, comparedTo, earlier };
+  }
+
+  private async secondLinesOf(
+    keyword: AuthorizedKeyword,
+    rows: { storeAppId: string }[],
+    records: readonly FollowedRecord[],
+    shown: string,
+  ): Promise<SecondLines> {
+    const shownIds = new Set(rows.map((row) => row.storeAppId));
+    const [captured, kept] = await Promise.all([
+      followedSecondLines(
+        this.prisma,
+        keyword.store,
+        records.filter((record) => shownIds.has(record.storeAppId)),
+        keyword.country,
+        shown,
+      ),
+      keptShortDescriptions(this.prisma, keyword, [...shownIds], shown),
+    ]);
+    return withKeptShortDescriptions(captured, kept);
+  }
+
+  private async capturedDates(keywordId: string): Promise<string[]> {
+    const days = await this.prisma.serpEntry.findMany({
+      where: { keywordId, position: 1 },
+      orderBy: { date: 'desc' },
+      take: SERP_DATE_LIMIT,
+      select: { date: true },
+    });
+    return days.map((day) => toDateKey(day.date));
+  }
+
+  private async capturedDayBefore(
+    keywordId: string,
+    date: string,
+  ): Promise<string | null> {
+    const day = await this.prisma.serpEntry.findFirst({
+      where: { keywordId, position: 1, date: { lt: utcDay(date) } },
+      orderBy: { date: 'desc' },
+      select: { date: true },
+    });
+    return day ? toDateKey(day.date) : null;
+  }
+
+  private serpDay(keywordId: string, date: string) {
+    return this.prisma.serpEntry.findMany({
+      where: { keywordId, date: utcDay(date) },
+      orderBy: { position: 'asc' },
+      select: {
+        position: true,
+        storeAppId: true,
+        title: true,
+        developer: true,
+        iconUrl: true,
+        ratingAvg: true,
+        ratingCount: true,
+      },
+    });
+  }
+
+  async serpMovers(
+    appId: string,
+    query: SerpMoversQueryDto,
+  ): Promise<SerpMovers> {
+    const app = await this.prisma.app.findFirst({
+      where: { id: appId },
+      select: { id: true, store: true, country: true },
+    });
+    if (!app) {
+      throw new NotFoundException(`App ${appId} not found`);
+    }
+
+    const tracked = await this.prisma.trackedKeyword.findMany({
+      where: {
+        appId,
+        active: true,
+        keyword: query.country ? { country: query.country } : undefined,
+      },
+      orderBy: { keywordId: 'asc' },
+      select: { keywordId: true, keyword: { select: { text: true } } },
+    });
+    const textByKeyword = new Map(
+      tracked.map((row) => [row.keywordId, row.keyword.text]),
+    );
+    if (textByKeyword.size === 0) {
+      return { windowDays: query.days, items: [] };
+    }
+
+    const movers = newestEntrants(
+      await this.entrantsInWindow([...textByKeyword.keys()], query.days),
+    );
+
+    const byStoreAppId = await appsByStoreAppId(
+      this.prisma,
+      app.store,
+      query.country ?? app.country,
+      movers.map((mover) => mover.storeAppId),
+    );
+
+    const items = movers.map((mover) => {
+      const known = byStoreAppId.get(mover.storeAppId);
+      return {
+        date: mover.date,
+        keywordId: mover.keywordId,
+        text: textByKeyword.get(mover.keywordId) ?? '',
+        position: mover.position,
+        storeAppId: mover.storeAppId,
+        title: mover.title,
+        appId: known?.id ?? null,
+        isCompetitor: known?.isCompetitor ?? false,
+      };
+    });
+
+    return { windowDays: query.days, items };
+  }
+
+  private async entrantsInWindow(
+    keywordIds: string[],
+    days: number,
+  ): Promise<SerpEntrant[]> {
+    const snapshots = await loadSerpSnapshotDays(
+      this.prisma,
+      keywordIds,
+      new Date(utcToday().getTime() - days * DAY_MS),
+    );
+    return [...snapshots].flatMap(([keywordId, captured]) =>
+      detectEntrants(captured).map((entrant) => ({ keywordId, ...entrant })),
+    );
+  }
+}

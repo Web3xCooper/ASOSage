@@ -1,0 +1,189 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import type { SetValues } from "nuqs";
+import type { Row, Table } from "@tanstack/react-table";
+import {
+  KEYWORD_BUCKETS,
+  KEYWORD_SOURCES,
+  type TrackedKeywordItem,
+} from "@asobeast/shared";
+import { BUCKET_LABELS } from "@/components/BucketBadge";
+import { FacetFilter } from "@/components/data-table/FacetFilter";
+import { SelectFilter } from "@/components/data-table/SelectFilter";
+import { gradeFill } from "@/components/ui/graded";
+import { GRADES, grade, gradeLabel, type GradeMetric } from "@/lib/grade";
+import {
+  KEYWORD_STATUSES,
+  type keywordFilterParsers,
+} from "@/lib/search-params";
+import {
+  countBy,
+  POSITION_BAND_LABELS,
+  POSITION_BANDS,
+  positionBandOf,
+} from "@/lib/table/facets";
+import { KEYWORD_CLASS_OPTIONS } from "./keyword-class";
+import { KeywordTypeTip } from "./KeywordTypeTip";
+import type { KeywordTableFeatures } from "./keyword-table-features";
+import {
+  STATUS_LABELS,
+  tagOptions,
+  type KeywordFilters,
+} from "./keyword-filters";
+import { shownScore } from "@/lib/keyword-scores";
+import { SOURCE_LABELS } from "./SourceLabel";
+
+type KeywordTable = Table<KeywordTableFeatures, TrackedKeywordItem>;
+type KeywordRow = Row<KeywordTableFeatures, TrackedKeywordItem>;
+
+const SOURCE_OPTIONS = KEYWORD_SOURCES.map((value) => ({
+  value,
+  label: SOURCE_LABELS[value],
+}));
+
+const BUCKET_OPTIONS = KEYWORD_BUCKETS.map((value) => ({
+  value,
+  label: BUCKET_LABELS[value],
+}));
+
+const STATUS_OPTIONS = KEYWORD_STATUSES.map((value) => ({
+  value,
+  label: STATUS_LABELS[value],
+}));
+
+const GRADE_OPTIONS = GRADES.map((value) => ({
+  value,
+  label: gradeLabel(value),
+  swatch: gradeFill(value),
+}));
+
+const POSITION_OPTIONS = POSITION_BANDS.map((value) => ({
+  value,
+  label: POSITION_BAND_LABELS[value],
+}));
+
+function facetCounts<K>(
+  table: KeywordTable,
+  id: string,
+  key: (row: KeywordRow) => K | null,
+): Map<K, number> {
+  return countBy(table.getColumn(id)?.getFacetedRowModel().rows ?? [], key);
+}
+
+function gradeCounts(table: KeywordTable, id: string, metric: GradeMetric) {
+  return facetCounts(table, id, (row) =>
+    grade(metric, shownScore(row.getValue<number | undefined>(id) ?? null)),
+  );
+}
+
+function TagFacet({
+  table,
+  selected,
+  setFilters,
+}: {
+  table: KeywordTable;
+  selected: readonly string[];
+  setFilters: SetValues<typeof keywordFilterParsers>;
+}) {
+  const translateKeywords = useTranslations("keywords");
+  const counts = table.getColumn("tags")?.getFacetedUniqueValues() ?? new Map();
+  const options = tagOptions(
+    [...counts.keys()].filter((tag): tag is string => typeof tag === "string"),
+    selected,
+  );
+  if (options.length === 0) return null;
+  return (
+    <FacetFilter
+      title={translateKeywords("importColumnTags")}
+      options={options}
+      selected={selected}
+      counts={counts}
+      onChange={(tag) => void setFilters({ tag })}
+    />
+  );
+}
+
+export function KeywordFacets({
+  table,
+  filters,
+  setFilters,
+}: {
+  table: KeywordTable;
+  filters: KeywordFilters;
+  setFilters: SetValues<typeof keywordFilterParsers>;
+}) {
+  const translateAppManagement = useTranslations("appManagement");
+  const translateKeywords = useTranslations("keywords");
+  const translateActions = useTranslations("actions");
+  const translateAudit = useTranslations("audit");
+  return (
+    <>
+      <FacetFilter
+        title={translateAppManagement("overview.position")}
+        options={POSITION_OPTIONS}
+        selected={filters.pos}
+        counts={facetCounts(table, "position", (row) =>
+          positionBandOf(row.original.latestPosition, row.original.latestDepth),
+        )}
+        onChange={(pos) => void setFilters({ pos })}
+      />
+      <FacetFilter
+        title={translateKeywords("opportunity")}
+        options={GRADE_OPTIONS}
+        selected={filters.opp}
+        counts={gradeCounts(table, "opportunity", "opportunity")}
+        onChange={(opp) => void setFilters({ opp })}
+      />
+      <FacetFilter
+        title={translateKeywords("research.popularity")}
+        options={GRADE_OPTIONS}
+        selected={filters.pop}
+        counts={gradeCounts(table, "traffic", "popularity")}
+        onChange={(pop) => void setFilters({ pop })}
+      />
+      <FacetFilter
+        title={translateActions("evidenceLabels.difficulty")}
+        options={GRADE_OPTIONS}
+        selected={filters.diff}
+        counts={gradeCounts(table, "difficulty", "difficulty")}
+        onChange={(diff) => void setFilters({ diff })}
+      />
+      <span className="inline-flex items-center gap-1">
+        <FacetFilter
+          title={translateActions("type")}
+          options={KEYWORD_CLASS_OPTIONS}
+          selected={filters.type}
+          counts={facetCounts(
+            table,
+            "type",
+            (row) => row.original.keywordClass ?? null,
+          )}
+          onChange={(type) => void setFilters({ type })}
+        />
+        <KeywordTypeTip />
+      </span>
+      <TagFacet table={table} selected={filters.tag} setFilters={setFilters} />
+      <SelectFilter
+        title={translateAudit("status")}
+        value={filters.status}
+        options={STATUS_OPTIONS}
+        onChange={(status) => void setFilters({ status })}
+      />
+      <FacetFilter
+        title={translateKeywords("source")}
+        options={SOURCE_OPTIONS}
+        selected={filters.source}
+        counts={facetCounts(table, "source", (row) => row.original.source)}
+        onChange={(source) => void setFilters({ source })}
+      />
+      <FacetFilter
+        title={translateKeywords("bucket")}
+        options={BUCKET_OPTIONS}
+        selected={filters.bucket}
+        counts={facetCounts(table, "bucket", (row) => row.original.bucket)}
+        onChange={(bucket) => void setFilters({ bucket })}
+      />
+    </>
+  );
+}

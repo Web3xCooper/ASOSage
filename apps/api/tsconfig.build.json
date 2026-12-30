@@ -1,0 +1,15 @@
+{
+  "extends": "./tsconfig.json",
+  "exclude": [
+    "node_modules",
+    "test",
+    "dist",
+    "scripts",
+    "prisma.config.ts",
+    "prisma/seed.ts",
+    "**/*spec.ts",
+    "**/*spec.tsx",
+    "**/*.fixture.ts",
+    "src/mail/previews"
+  ]
+}

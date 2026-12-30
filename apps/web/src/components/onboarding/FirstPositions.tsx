@@ -1,0 +1,87 @@
+"use client";
+
+import { useSetupTranslations } from "@/components/onboarding/setup-translate";
+
+import { useId } from "react";
+import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
+import {
+  failedRead,
+  InlineQueryError,
+} from "@/components/layout/InlineQueryError";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { keywordsOptions } from "@/lib/queries";
+import { firstPositions, positionLabel } from "./first-positions";
+import { QuotedKeywordRow } from "./QuotedKeywordRow";
+
+function FirstPositionsBody({
+  id,
+  country,
+  headingId,
+}: {
+  id: string;
+  country: string;
+  headingId: string;
+}) {
+  const translate = useSetupTranslations();
+  const keywords = useQuery({
+    ...keywordsOptions(id, country),
+    refetchOnMount: "always",
+  });
+
+  if (failedRead(keywords)) {
+    return (
+      <InlineQueryError
+        message={translate("firstPositionsFailed")}
+        read={keywords}
+      />
+    );
+  }
+  if (!keywords.data) return <Skeleton className="h-16 w-full" />;
+
+  const summary = firstPositions(keywords.data, translate);
+  return (
+    <>
+      <p className="text-dense font-medium">{summary.headline}</p>
+      {summary.rows.length > 0 ? (
+        <>
+          <ul aria-labelledby={headingId} className="flex flex-col gap-1">
+            {summary.rows.map((row) => (
+              <QuotedKeywordRow
+                key={row.keywordId}
+                text={row.text}
+                tail={positionLabel(row, translate)}
+              />
+            ))}
+          </ul>
+          <Button asChild variant="link" className="h-auto w-fit px-0">
+            <Link href={`/apps/${id}/rankings`}>
+              {translate("seeEveryPosition")}
+            </Link>
+          </Button>
+        </>
+      ) : null}
+    </>
+  );
+}
+
+export function FirstPositions({
+  id,
+  country,
+}: {
+  id: string;
+  country: string;
+}) {
+  const translate = useSetupTranslations();
+  const headingId = useId();
+
+  return (
+    <section aria-labelledby={headingId} className="flex flex-col gap-2">
+      <h3 id={headingId} className="text-dense font-medium">
+        {translate("firstPositions")}
+      </h3>
+      <FirstPositionsBody id={id} country={country} headingId={headingId} />
+    </section>
+  );
+}

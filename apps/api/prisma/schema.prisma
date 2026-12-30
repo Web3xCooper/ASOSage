@@ -1,0 +1,1562 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Store {
+  GOOGLE_PLAY
+  APP_STORE
+}
+
+enum ProxyProtocol {
+  HTTP
+  SOCKS5
+}
+
+enum ProxyTier {
+  DATACENTER
+  RESIDENTIAL
+}
+
+enum ProxyOutcome {
+  SUCCESS
+  TRANSPORT
+  RATE_LIMITED
+  BLOCKED
+  SILENT
+}
+
+enum KeywordSource {
+  TITLE
+  SUBTITLE
+  DESCRIPTION
+  KEYWORD_FIELD
+  SUGGESTED
+  MANUAL
+  COMPETITOR
+}
+
+model Workspace {
+  reports                       Report[]
+  dashboards                    Dashboard[]
+  id                            String                   @id @default(cuid())
+  name                          String                   @default("Default")
+  branding                      WorkspaceBranding?
+  apps                          App[]
+  appGroups                     AppGroup[]
+  appFolders                    AppFolder[]
+  webhooks                      Webhook[]
+  emailAlerts                   EmailAlert[]
+  alertEvents                   AlertEvent[]
+  alertRelays                   AlertRelay[]
+  users                         User[]
+  invites                       WorkspaceInvite[]
+  actions                       ActionItem[]
+  actionEvents                  ActionEvent[]
+  aiCalls                       AiCall[]
+  snapshotScreenshots           SnapshotScreenshot[]
+  keywordFields                 KeywordField[]
+  appLocalizations              AppLocalization[]
+  listingTargets                ListingTarget[]
+  appSetups                     AppSetup[]
+  keywordDiscoveries            KeywordDiscovery[]
+  keywordInspections            KeywordInspection[]
+  reviewReplies                 ReviewReply[]
+  reviewReplyTemplates          ReviewReplyTemplate[]
+  chartFollows                  ChartFollow[]
+  storeConnections              StoreConnection[]
+  externalDataConnections       ExternalDataConnection[]
+  externalDataSnapshots         ExternalDataSnapshot[]
+  externalDataOverrides         ExternalDataOverride[]
+  externalDataUsage             ExternalDataUsage[]
+  externalDataBudget            ExternalDataBudget?
+  storeReportRequests           StoreReportRequest[]
+  storeReportInstances          StoreReportInstance[]
+  storeFunnelDays               StoreFunnelDay[]
+  storeFunnelPageDays           StoreFunnelPageDay[]
+  storeFunnelSearchTerms        StoreFunnelSearchTerm[]
+  rankings                      KeywordRanking[]
+  plan                          String                   @default("free")
+  trialStartedAt                DateTime?
+  trialDeclinedAt               DateTime?
+  signupRemindedAt              DateTime?
+  trialEndsAt                   DateTime?
+  trialNoticeDay                Int?
+  dunningNotifiedAt             DateTime?
+  declineReminderDay            Int?
+  downgradeWarnedAt             DateTime?
+  planExpiresAt                 DateTime?
+  billingCustomerId             String?                  @unique
+  checkoutSessionId             String?
+  checkoutClaimedAt             DateTime?
+  defaultAlertsAt               DateTime?
+  checkoutClaimToken            String?
+  subscriptionId                String?                  @unique
+  subscriptionStatus            String?
+  subscriptionEventAt           DateTime?
+  cancelAtPeriodEnd             Boolean                  @default(false)
+  trialClaimedAt                DateTime?
+  trialRefusedSubscriptionId    String?
+  firstPaidAt                   DateTime?
+  billingInterval               String?
+  pendingPlan                   String?
+  overLimitSince                DateTime?
+  overLimitNotifiedAt           DateTime?
+  abuseFlaggedAt                DateTime?
+  suspendedAt                   DateTime?
+  suspendedReason               String?
+  deletionRequestedAt           DateTime?
+  deletionRequestedBy           String?
+  deletionDueAt                 DateTime?
+  deletionStoppedSubscriptionId String?
+  deletionReason                String?
+  deletionStage                 String?
+  deletionPlan                  String?
+  erasureClaimedAt              DateTime?
+  checklistGoal                 String?
+  checklistDismissedAt          DateTime?
+  createdAt                     DateTime                 @default(now())
+
+  @@index([deletionDueAt])
+}
+
+model WorkspaceBranding {
+  id        String    @id
+  workspace Workspace @relation(fields: [id], references: [id], onDelete: Cascade)
+  name      String?   @db.VarChar(80)
+  logo      Bytes?
+}
+
+model User {
+  createdReports        Report[]
+  createdDashboards     Dashboard[]
+  id                    String            @id @default(cuid())
+  workspaceId           String
+  workspace             Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  email                 String            @unique
+  passwordHash          String
+  name                  String?
+  role                  String            @default("owner")
+  emailVerifiedAt       DateTime?
+  verificationHash      String?           @unique
+  verificationExpiresAt DateTime?
+  resetHash             String?           @unique
+  resetExpiresAt        DateTime?
+  sessionVersion        Int               @default(0)
+  termsAcceptedAt       DateTime?
+  termsVersion          String?
+  locale                String?
+  timeZone              String?
+  clockFormat           String?
+  tokens                ApiToken[]
+  sessions              Session[]
+  actionEvents          ActionEvent[]
+  aiCalls               AiCall[]
+  storeConnections      StoreConnection[]
+  postedReviewReplies   ReviewReply[]     @relation("ReviewReplyPosts")
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
+
+  @@index([workspaceId])
+}
+
+model Session {
+  id        String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model BillingEvent {
+  id          String    @id
+  type        String
+  workspaceId String?
+  createdAt   DateTime
+  payload     Json
+  receivedAt  DateTime  @default(now())
+  processedAt DateTime?
+  outcome     String?
+  failure     String?
+
+  @@index([processedAt])
+  @@index([outcome, receivedAt])
+}
+
+model WorkspaceDeparture {
+  id             String   @id @default(uuid(4))
+  erasedOn       DateTime @db.Date
+  createdOn      DateTime @db.Date
+  requestedOn    DateTime @db.Date
+  stage          String
+  plan           String
+  everPaid       Boolean
+  apps           Int
+  keywordMarkets Int
+  members        Int
+  reason         String?
+
+  @@index([erasedOn])
+}
+
+model TrialClaim {
+  key       String   @id
+  createdAt DateTime @default(now())
+}
+
+model WorkspaceInvite {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  email       String
+  role        String    @default("member")
+  tokenHash   String    @unique
+  expiresAt   DateTime
+  createdAt   DateTime  @default(now())
+
+  @@unique([workspaceId, email])
+  @@index([workspaceId])
+}
+
+model ApiToken {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name       String
+  tokenHash  String    @unique
+  prefix     String
+  scope      String    @default("read")
+  expiresAt  DateTime?
+  lastUsedAt DateTime?
+  usageCount Int       @default(0)
+  createdAt  DateTime  @default(now())
+
+  @@index([userId])
+}
+
+model AppGroup {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name        String
+  apps        App[]
+  createdAt   DateTime  @default(now())
+
+  @@unique([id, workspaceId])
+  @@index([workspaceId])
+}
+
+model AppFolder {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name        String
+  apps        App[]
+  createdAt   DateTime  @default(now())
+
+  @@unique([workspaceId, name])
+  @@unique([id, workspaceId])
+  @@index([workspaceId])
+}
+
+model App {
+  id                     String                  @id @default(cuid())
+  workspaceId            String
+  workspace              Workspace               @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  store                  Store
+  storeAppId             String
+  country                String                  @default("us")
+  defaultLocalization    String?
+  name                   String?
+  iconUrl                String?
+  delistedAt             DateTime?
+  unlistedMarkets        String[]                @default([])
+  isCompetitor           Boolean                 @default(false)
+  primaryAppId           String?
+  primaryApp             App?                    @relation("AppCompetitors", fields: [primaryAppId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  competitors            App[]                   @relation("AppCompetitors")
+  groupId                String?
+  group                  AppGroup?               @relation(fields: [groupId, workspaceId], references: [id, workspaceId], onDelete: NoAction)
+  folderId               String?
+  folder                 AppFolder?              @relation(fields: [folderId, workspaceId], references: [id, workspaceId], onDelete: NoAction)
+  snapshots              AppSnapshot[]
+  tracked                TrackedKeyword[]
+  keywordFields          KeywordField[]
+  appLocalizations       AppLocalization[]
+  listingTargets         ListingTarget[]
+  rankings               KeywordRanking[]
+  categoryRanks          CategoryRank[]
+  changeEvents           ChangeEvent[]
+  annotations            AppAnnotation[]
+  reviews                Review[]
+  reviewReplies          ReviewReply[]
+  replyGuidelines        String?
+  reviewLanguages        String[]                @default([])
+  autoTrackRanked        Boolean                 @default(false)
+  importPending          Boolean                 @default(false)
+  suggestProbes          SuggestProbe[]
+  auditInsight           AuditInsight?
+  appSetup               AppSetup?
+  auditScores            AuditScore[]
+  actions                ActionItem[]
+  actionEvents           ActionEvent[]
+  storeReportRequests    StoreReportRequest[]
+  storeFunnelDays        StoreFunnelDay[]
+  storeFunnelPageDays    StoreFunnelPageDay[]
+  storeFunnelSearchTerms StoreFunnelSearchTerm[]
+  keywordFieldSync       KeywordFieldSync?
+  featuringSync          FeaturingSync?
+  keywordDiscoveries     KeywordDiscovery[]
+  externalDataSnapshots  ExternalDataSnapshot[]
+  createdAt              DateTime                @default(now())
+
+  @@unique([id, workspaceId])
+  @@unique([workspaceId, store, storeAppId, country])
+  @@unique([groupId, store])
+  @@index([workspaceId])
+  @@index([primaryAppId])
+  @@index([groupId])
+}
+
+model KeywordFieldSync {
+  appId                   String
+  workspaceId             String
+  app                     App       @relation(fields: [appId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  version                 String?
+  syncedAt                DateTime?
+  lastError               String?
+  primaryLocale           String?
+  descriptionFingerprints Json?
+
+  @@id([appId, workspaceId])
+  @@index([workspaceId])
+}
+
+model FeaturingSync {
+  appId                String
+  workspaceId          String
+  app                  App       @relation(fields: [appId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  draftNominations     Int       @default(0)
+  submittedNominations Int       @default(0)
+  submittedDate        DateTime?
+  publishStartDate     DateTime?
+  publishEndDate       DateTime?
+  promoFilled          Int       @default(0)
+  promoTotal           Int       @default(0)
+  roleRefused          Boolean   @default(false)
+  nominationsError     String?
+  promoError           String?
+  readAt               DateTime?
+  eventsNextStart      DateTime?
+  eventsNextEnd        DateTime?
+  lastEventEnd         DateTime?
+  eventsInReview       Int       @default(0)
+  eventsDraft          Int       @default(0)
+  eventsError          String?
+  eventsReadAt         DateTime?
+
+  @@id([appId, workspaceId])
+  @@index([workspaceId])
+}
+
+model AppSnapshot {
+  id              String               @id @default(cuid())
+  appId           String
+  app             App                  @relation(fields: [appId], references: [id], onDelete: Cascade)
+  country         String?
+  localization    String?
+  title           String
+  subtitle        String?
+  subtitleUnread  Boolean              @default(false)
+  summary         String?
+  description     String
+  ratingAvg       Float?
+  ratingCount     Int?
+  ratingHistogram Json?
+  installs        BigInt?
+  price           Float?
+  version         String?
+  releasedAt      DateTime?
+  storeUpdatedAt  DateTime?
+  raw             Json
+  screenshots     SnapshotScreenshot[]
+  capturedAt      DateTime             @default(now())
+
+  @@index([appId, country, localization, capturedAt])
+}
+
+model SnapshotScreenshot {
+  snapshotId  String
+  snapshot    AppSnapshot @relation(fields: [snapshotId], references: [id], onDelete: Cascade)
+  workspaceId String
+  workspace   Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  position    Int
+  url         String
+  assetKey    String
+  status      String      @default("pending")
+  caption     String?
+  recipe      String?
+  readAt      DateTime?
+
+  @@id([snapshotId, position])
+  @@index([workspaceId])
+}
+
+model ScreenshotText {
+  assetKey  String
+  recipe    String
+  status    String
+  caption   String?
+  engine    String
+  createdAt DateTime @default(now())
+  usedAt    DateTime @default(now())
+
+  @@id([assetKey, recipe])
+  @@index([usedAt])
+}
+
+model Keyword {
+  id          String              @id @default(cuid())
+  text        String
+  store       Store
+  country     String              @default("us")
+  metrics     KeywordMetric[]
+  tracked     TrackedKeyword[]
+  rankings    KeywordRanking[]
+  serpEntries SerpEntry[]
+  actions     ActionItem[]
+  discoveries KeywordDiscovery[]
+  inspections KeywordInspection[]
+  createdAt   DateTime            @default(now())
+
+  @@unique([text, store, country])
+}
+
+model KeywordInspection {
+  id             String    @id @default(cuid())
+  workspaceId    String
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  keywordId      String
+  keyword        Keyword   @relation(fields: [keywordId], references: [id], onDelete: Cascade)
+  status         String    @default("PENDING")
+  traffic        Float?
+  difficulty     Float?
+  resultCount    Int?
+  scoringSource  String?
+  formulaVersion String?
+  confidence     String?
+  stats          Json?
+  results        Json?
+  suggestions    Json?
+  failure        String?
+  requestedAt    DateTime  @default(now())
+  startedAt      DateTime?
+  completedAt    DateTime?
+
+  @@index([workspaceId, requestedAt])
+  @@index([workspaceId, keywordId, requestedAt])
+  @@index([keywordId])
+}
+
+model KeywordDiscovery {
+  appId       String
+  workspaceId String
+  app         App       @relation(fields: [appId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  keywordId   String
+  keyword     Keyword   @relation(fields: [keywordId], references: [id], onDelete: Cascade)
+  source      String
+  relevance   Int
+  position    Int?
+  depth       Int?
+  resultCount Int?
+  checkedOn   DateTime? @db.Date
+  ownSearch   Boolean   @default(false)
+  queuedAt    DateTime?
+  seenAt      DateTime  @default(now())
+  dismissedAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@id([appId, keywordId])
+  @@index([workspaceId])
+  @@index([keywordId])
+  @@index([appId, seenAt])
+}
+
+model TrackedKeyword {
+  appId        String
+  app          App           @relation(fields: [appId], references: [id], onDelete: Cascade)
+  keywordId    String
+  keyword      Keyword       @relation(fields: [keywordId], references: [id], onDelete: Cascade)
+  source       KeywordSource
+  active       Boolean       @default(true)
+  relevance    Int?
+  tags         String[]      @default([])
+  note         String?
+  keywordClass String?
+  createdAt    DateTime      @default(now())
+
+  @@id([appId, keywordId])
+  @@index([keywordId])
+}
+
+model KeywordField {
+  appId        String
+  workspaceId  String
+  app          App       @relation(fields: [appId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  localization String
+  phrases      String[]
+  updatedAt    DateTime  @updatedAt
+
+  @@id([appId, localization])
+  @@index([workspaceId])
+}
+
+model AppLocalization {
+  appId        String
+  workspaceId  String
+  app          App       @relation(fields: [appId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  localization String
+  origin       String
+  createdAt    DateTime  @default(now())
+
+  @@id([appId, localization])
+  @@index([workspaceId])
+}
+
+model ListingTarget {
+  appId        String
+  workspaceId  String
+  app          App       @relation(fields: [appId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  localization String
+  slots        String[]
+  updatedAt    DateTime  @updatedAt
+
+  @@id([appId, localization])
+  @@index([workspaceId])
+}
+
+model AppSetup {
+  appId             String    @id
+  workspaceId       String
+  app               App       @relation(fields: [appId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  workspace         Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  status            String    @default("not_started")
+  skipped           String[]  @default([])
+  countriesReviewed Boolean   @default(false)
+  selectedMarkets   String[]  @default([])
+  completedAt       DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@unique([appId, workspaceId])
+  @@index([workspaceId])
+}
+
+model AuditInsight {
+  appId         String    @id
+  app           App       @relation(fields: [appId], references: [id], onDelete: Cascade)
+  model         String
+  checks        Json      @default("{}")
+  observations  Json?
+  inputHash     String?
+  promptVersion String?
+  runState      String    @default("completed")
+  runError      String?
+  requestedAt   DateTime?
+  generatedAt   DateTime?
+  updatedAt     DateTime  @updatedAt
+}
+
+model KeywordMetric {
+  keywordId      String
+  keyword        Keyword   @relation(fields: [keywordId], references: [id], onDelete: Cascade)
+  date           DateTime  @db.Date
+  traffic        Float?
+  difficulty     Float?
+  stats          Json?
+  scoringSource  String?
+  formulaVersion String?
+  confidence     String?
+  capturedAt     DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@id([keywordId, date])
+}
+
+model SearchTermPopularity {
+  country           String
+  term              String
+  week              DateTime @db.Date
+  genre             String
+  rankInGenre       Int?
+  popularity        Int
+  popularityInGenre Int?
+  createdAt         DateTime @default(now())
+
+  @@id([country, term, week, genre])
+  @@index([country, week])
+}
+
+model KeywordRanking {
+  appId       String
+  app         App       @relation(fields: [appId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  keywordId   String
+  keyword     Keyword   @relation(fields: [keywordId], references: [id], onDelete: Cascade)
+  date        DateTime  @db.Date
+  position    Int?
+  depth       Int       @default(200)
+  resultCount Int?
+  createdAt   DateTime  @default(now())
+
+  @@id([appId, keywordId, date])
+  @@index([keywordId, date])
+  @@index([appId, date])
+  @@index([workspaceId, date])
+}
+
+model CategoryRank {
+  appId      String
+  app        App      @relation(fields: [appId], references: [id], onDelete: Cascade)
+  date       DateTime @db.Date
+  collection String
+  genre      String
+  position   Int?
+  depth      Int      @default(200)
+  createdAt  DateTime @default(now())
+
+  @@id([appId, date, collection, genre])
+  @@index([appId, date])
+}
+
+model ChartCapture {
+  id         String       @id @default(cuid())
+  store      Store
+  country    String
+  collection String
+  genre      String
+  device     String
+  date       DateTime     @db.Date
+  depth      Int
+  capturedAt DateTime     @default(now())
+  entries    ChartEntry[]
+
+  @@unique([store, country, collection, genre, device, date])
+  @@index([date])
+}
+
+model ChartEntry {
+  captureId  String
+  capture    ChartCapture @relation(fields: [captureId], references: [id], onDelete: Cascade)
+  position   Int
+  storeAppId String
+  title      String
+  developer  String?
+  iconUrl    String?
+  genreId    String?
+  free       Boolean?
+
+  @@id([captureId, position])
+}
+
+model ChartFollow {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  store       Store
+  country     String
+  collection  String
+  genre       String
+  device      String
+  createdAt   DateTime  @default(now())
+
+  @@unique([workspaceId, store, country, collection, genre, device])
+  @@index([workspaceId])
+}
+
+model SerpEntry {
+  keywordId   String
+  keyword     Keyword  @relation(fields: [keywordId], references: [id], onDelete: Cascade)
+  date        DateTime @db.Date
+  position    Int
+  storeAppId  String
+  title       String
+  developer   String?
+  iconUrl     String?
+  ratingAvg   Float?
+  ratingCount Int?
+  createdAt   DateTime @default(now())
+
+  @@id([keywordId, date, position])
+  @@index([storeAppId, date])
+  @@index([keywordId, date])
+  @@index([date, position])
+}
+
+model PlayShortDescription {
+  storeAppId String
+  country    String
+  day        DateTime @db.Date
+  text       String
+  createdAt  DateTime @default(now())
+
+  @@id([storeAppId, country, day])
+  @@index([day])
+}
+
+model StoreIndexDay {
+  store                  Store
+  country                String
+  day                    DateTime @db.Date
+  method                 String
+  source                 String
+  value                  Float?
+  shareAbove80           Float?
+  leadingAppShare        Float?
+  valueWithoutLeadingApp Float?
+  sourceShift            Float?
+  meanDistance           Float?
+  medianGapHours         Float?
+  expected               Int
+  checked                Int
+  scored                 Int
+  shortLists             Int
+  baselined              Int
+  inherited              Int
+  skipped                String?
+  computedAt             DateTime @default(now())
+
+  @@id([store, country, day, method])
+}
+
+model DailyRun {
+  date        DateTime  @id @db.Date
+  claimedBy   String
+  startedAt   DateTime
+  fannedOutAt DateTime?
+  completedAt DateTime?
+}
+
+model SearchSourceEpoch {
+  store       Store
+  source      String
+  firstSeenAt DateTime
+
+  @@id([store, firstSeenAt])
+}
+
+model ShelfEntry {
+  store            Store
+  hostStoreAppId   String
+  country          String
+  date             DateTime @db.Date
+  position         Int
+  listedStoreAppId String
+
+  @@id([store, hostStoreAppId, country, date, position])
+  @@index([store, listedStoreAppId, country, date])
+}
+
+model ShelfRead {
+  store          Store
+  hostStoreAppId String
+  country        String
+  date           DateTime @db.Date
+  size           Int
+  capturedAt     DateTime
+
+  @@id([store, hostStoreAppId, country, date])
+}
+
+model ChangeEvent {
+  id           String   @id @default(cuid())
+  appId        String
+  app          App      @relation(fields: [appId], references: [id], onDelete: Cascade)
+  country      String?
+  localization String?
+  field        String
+  before       String?
+  after        String?
+  detail       Json?
+  capturedAt   DateTime @default(now())
+
+  @@index([appId, country, localization, capturedAt])
+}
+
+model AppAnnotation {
+  id        String   @id @default(cuid())
+  appId     String
+  app       App      @relation(fields: [appId], references: [id], onDelete: Cascade)
+  date      DateTime @db.Date
+  label     String
+  market    String?
+  tag       String?
+  createdAt DateTime @default(now())
+
+  @@index([appId, date])
+}
+
+model Review {
+  id                  String       @id @default(cuid())
+  appId               String
+  app                 App          @relation(fields: [appId], references: [id], onDelete: Cascade)
+  reviewId            String
+  storeReviewId       String?
+  withdrawnResponseId String?
+  userName            String?
+  score               Int
+  title               String?
+  text                String
+  version             String?
+  reviewedAt          DateTime?
+  repliedAt           DateTime?
+  replyCheckedAt      DateTime?
+  replyText           String?
+  firstReviewedAt     DateTime?
+  firstRepliedAt      DateTime?
+  scoreAtReply        Int?
+  reply               ReviewReply?
+  translationLanguage String?
+  sourceLanguage      String?
+  translatedTitle     String?
+  translatedText      String?
+  translatedAt        DateTime?
+  createdAt           DateTime     @default(now())
+
+  @@unique([id, appId])
+  @@unique([appId, reviewId])
+  @@index([appId, reviewedAt])
+  @@index([appId, score])
+}
+
+model ReviewReply {
+  reviewId        String    @id
+  review          Review    @relation(fields: [reviewId, appId], references: [id, appId], onDelete: Cascade)
+  appId           String
+  workspaceId     String
+  app             App       @relation(fields: [appId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  text            String
+  tone            String?
+  model           String?
+  generatedAt     DateTime?
+  repliedAt       DateTime?
+  postedAt        DateTime?
+  postedText      String?
+  postState       String?
+  storeResponseId String?
+  postedByUserId  String?
+  postedBy        User?     @relation("ReviewReplyPosts", fields: [postedByUserId], references: [id], onDelete: SetNull)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([reviewId, appId])
+  @@index([appId, repliedAt])
+  @@index([appId, postedAt])
+  @@index([workspaceId])
+}
+
+model ReviewReplyTemplate {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name        String
+  text        String
+  store       Store?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([workspaceId, name])
+}
+
+model Webhook {
+  id                String          @id @default(cuid())
+  workspaceId       String
+  workspace         Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  url               String
+  events            String[]
+  reviewScores      Int[]           @default([])
+  secret            String?
+  active            Boolean         @default(true)
+  confirmDrops      Boolean         @default(false)
+  ratingDropTenths  Int?
+  rankDropThreshold Int?
+  deliveries        AlertDelivery[]
+  createdAt         DateTime        @default(now())
+
+  @@index([workspaceId])
+}
+
+model EmailAlert {
+  id                 String          @id @default(cuid())
+  workspaceId        String
+  workspace          Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  email              String
+  events             String[]
+  reviewScores       Int[]           @default([])
+  active             Boolean         @default(true)
+  confirmDrops       Boolean         @default(false)
+  ratingDropTenths   Int?
+  rankDropThreshold  Int?
+  defaultOrigin      Boolean         @default(false)
+  introSentAt        DateTime?
+  confirmedAt        DateTime?
+  confirmationSentAt DateTime?
+  unsubscribedAt     DateTime?
+  deliveries         AlertDelivery[]
+  createdAt          DateTime        @default(now())
+
+  @@index([workspaceId])
+}
+
+model AlertDelivery {
+  id           String      @id @default(cuid())
+  channel      String
+  webhookId    String?
+  webhook      Webhook?    @relation(fields: [webhookId], references: [id], onDelete: Cascade)
+  emailAlertId String?
+  emailAlert   EmailAlert? @relation(fields: [emailAlertId], references: [id], onDelete: Cascade)
+  event        String
+  status       String
+  detail       String?
+  attempt      Int
+  createdAt    DateTime    @default(now())
+
+  @@index([webhookId, createdAt])
+  @@index([emailAlertId, createdAt])
+  @@index([createdAt])
+}
+
+model AlertEvent {
+  id          String      @id @default(cuid())
+  workspaceId String
+  workspace   Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  event       String
+  appId       String?
+  keywordId   String?
+  dedupeKey   String?
+  payload     Json
+  createdAt   DateTime    @default(now())
+  flushedAt   DateTime?
+  flushId     String?
+  claimedAt   DateTime?
+  relay       AlertRelay?
+
+  @@unique([workspaceId, dedupeKey])
+  @@index([workspaceId, flushedAt, claimedAt])
+  @@index([workspaceId, flushId])
+  @@index([workspaceId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([createdAt])
+}
+
+model AlertRelay {
+  alertEventId String     @id
+  alertEvent   AlertEvent @relation(fields: [alertEventId], references: [id], onDelete: Cascade)
+  workspaceId  String
+  workspace    Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  attempts     Int        @default(0)
+  createdAt    DateTime   @default(now())
+
+  @@index([workspaceId, createdAt])
+}
+
+model SuggestProbe {
+  appId     String
+  app       App      @relation(fields: [appId], references: [id], onDelete: Cascade)
+  term      String
+  country   String
+  day       DateTime @db.Date
+  probe     String
+  results   Json
+  createdAt DateTime @default(now())
+
+  @@id([appId, term, country, day, probe])
+}
+
+model AuditScore {
+  appId         String
+  app           App      @relation(fields: [appId], references: [id], onDelete: Cascade)
+  date          DateTime @db.Date
+  overall       Float?
+  coveredWeight Int
+  totalWeight   Int
+  factors       Json
+  rubricVersion String   @default("v1")
+  confidence    Float?
+  createdAt     DateTime @default(now())
+
+  @@id([appId, date])
+  @@index([appId, date])
+}
+
+model ProxyEndpoint {
+  id            String        @id @default(cuid())
+  provider      String
+  externalId    String
+  host          String
+  port          Int
+  protocol      ProxyProtocol @default(HTTP)
+  tier          ProxyTier     @default(DATACENTER)
+  credentialRef String
+  country       String?
+  enabled       Boolean       @default(false)
+  retiredAt     DateTime?
+  health        ProxyHealth[]
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  @@unique([provider, externalId])
+  @@unique([host, port])
+  @@index([enabled, tier])
+}
+
+model ProxyHealth {
+  endpointId          String
+  endpoint            ProxyEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+  store               Store
+  successes           Int           @default(0)
+  failures            Int           @default(0)
+  consecutiveFailures Int           @default(0)
+  windowStartedAt     DateTime      @default(now())
+  cooldownUntil       DateTime?
+  pacedUntil          DateTime?
+  lastUsedAt          DateTime?
+  lastSuccessAt       DateTime?
+  lastFailureAt       DateTime?
+  lastOutcome         ProxyOutcome?
+  lastRefusalStatus   Int?
+  updatedAt           DateTime      @updatedAt
+
+  @@id([endpointId, store])
+  @@index([store, cooldownUntil])
+  @@index([store, pacedUntil])
+  @@index([store, lastUsedAt])
+}
+
+model ProxySpend {
+  month     String
+  tier      ProxyTier
+  requests  Int       @default(0)
+  updatedAt DateTime  @updatedAt
+
+  @@id([month, tier])
+}
+
+model ActionItem {
+  id             String        @id @default(cuid())
+  workspaceId    String
+  workspace      Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  appId          String
+  app            App           @relation(fields: [appId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  keywordId      String?
+  keyword        Keyword?      @relation(fields: [keywordId], references: [id], onDelete: Cascade)
+  rule           String
+  category       String
+  store          Store
+  country        String
+  fingerprint    String
+  status         String        @default("OPEN")
+  priority       String
+  impact         Int
+  formulaVersion String
+  evidence       Json
+  firstSeenAt    DateTime      @default(now())
+  lastSeenAt     DateTime
+  resolvedAt     DateTime?
+  snoozedUntil   DateTime?
+  closedAt       DateTime?
+  verifiedAt     DateTime?
+  missedSince    DateTime?
+  reopenCount    Int           @default(0)
+  note           String?
+  aiExplanation  String?
+  aiModel        String?
+  aiGeneratedAt  DateTime?
+  events         ActionEvent[]
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@unique([id, workspaceId])
+  @@unique([workspaceId, fingerprint])
+  @@index([workspaceId, status, priority])
+  @@index([appId, status])
+  @@index([keywordId])
+  @@index([workspaceId, status, lastSeenAt])
+}
+
+model ActionEvent {
+  id           String     @id @default(cuid())
+  workspaceId  String
+  workspace    Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  actionId     String
+  action       ActionItem @relation(fields: [actionId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  appId        String
+  app          App        @relation(fields: [appId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  userId       String?
+  user         User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
+  type         String
+  actor        String
+  status       String
+  priority     String
+  impact       Int
+  snoozedUntil DateTime?
+  reason       String?
+  occurredAt   DateTime   @default(now())
+
+  @@index([actionId, occurredAt])
+  @@index([workspaceId, occurredAt])
+  @@index([appId, occurredAt])
+}
+
+model AiCall {
+  id                String    @id @default(cuid())
+  workspaceId       String
+  workspace         Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  userId            String?
+  user              User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  appId             String?
+  feature           String
+  model             String
+  status            String
+  inputTokens       Int?
+  cachedInputTokens Int?
+  outputTokens      Int?
+  createdAt         DateTime  @default(now())
+  settledAt         DateTime?
+
+  @@index([workspaceId, createdAt])
+  @@index([status, createdAt])
+}
+
+model StoreConnection {
+  id                   String               @id @default(cuid())
+  workspaceId          String
+  workspace            Workspace            @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  store                Store
+  issuerId             String
+  keyId                String
+  keyFingerprint       String
+  credentialCiphertext String
+  status               String               @default("active")
+  reportAccess         String               @default("unknown")
+  replyAccess          String               @default("unknown")
+  reviewAccess         String               @default("unknown")
+  createdByUserId      String?
+  createdBy            User?                @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
+  createdAt            DateTime             @default(now())
+  verifiedAt           DateTime?
+  lastSyncedAt         DateTime?
+  lastError            String?
+  bucket               String?
+  credential           String               @default("key")
+  requests             StoreReportRequest[]
+
+  @@unique([workspaceId, store])
+}
+
+enum ExternalDataConnectionStatus {
+  active
+  rejected
+  disconnected
+}
+
+enum ExternalDataSource {
+  apptweak
+}
+
+enum ExternalDataDevice {
+  iphone
+  ipad
+  android
+}
+
+enum ExternalDataMetric {
+  volume
+  difficulty
+  rank
+  suggested_keywords
+}
+
+enum ExternalDataEndpoint {
+  balance
+  workspaces
+  followed_apps_and_competitors
+  keyword_lists
+  keyword_metrics
+  keyword_rankings
+  keyword_suggestions
+}
+
+enum ExternalDataUsageKind {
+  refresh
+  request
+}
+
+enum ExternalDataUsageStatus {
+  estimated
+  queued
+  running
+  reserved
+  completed
+  partial
+  failed
+  cancelled
+  reconciliation_required
+}
+
+enum ExternalDataChargeType {
+  free
+  credits
+  thread
+}
+
+model ExternalDataConnection {
+  id                    String                       @id @default(cuid())
+  workspaceId           String
+  workspace             Workspace                    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  status                ExternalDataConnectionStatus @default(active)
+  credentialCiphertext  String?
+  credentialFingerprint String
+  credentialVersion     Int                          @default(1)
+  accountRef            String?
+  balanceMonthlyCredits Decimal?                     @db.Decimal(18, 6)
+  balanceExtraCredits   Decimal?                     @db.Decimal(18, 6)
+  balanceCheckedAt      DateTime?
+  nextRenewalAt         DateTime?
+  lastSyncedAt          DateTime?
+  lastErrorCode         String?
+  verifiedAt            DateTime
+  disconnectedAt        DateTime?
+  createdAt             DateTime                     @default(now())
+  csvBudgets            ExternalDataBudget[]         @relation("CsvExternalDataConnection")
+  activeBudget          ExternalDataBudget?          @relation("ActiveExternalDataConnection")
+  snapshots             ExternalDataSnapshot[]
+  usage                 ExternalDataUsage[]
+
+  @@unique([id, workspaceId])
+  @@index([workspaceId])
+}
+
+model ExternalDataSnapshot {
+  id           String                 @id @default(cuid())
+  workspaceId  String
+  workspace    Workspace              @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  connectionId String
+  connection   ExternalDataConnection @relation(fields: [connectionId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  appId        String?
+  app          App?                   @relation(fields: [appId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  store        Store
+  country      String
+  language     String
+  device       ExternalDataDevice
+  keyword      String?
+  metric       ExternalDataMetric
+  source       ExternalDataSource     @default(apptweak)
+  endpoint     ExternalDataEndpoint
+  cacheKey     String
+  scopeKey     String
+  dataDate     DateTime?              @db.Date
+  fetchedAt    DateTime               @default(now())
+  expiresAt    DateTime
+  value        Json
+  raw          Json?
+  overrides    ExternalDataOverride[]
+
+  @@unique([id, workspaceId, connectionId, scopeKey], map: "ExternalDataSnapshot_override_target_key")
+  @@index([workspaceId, connectionId, cacheKey, fetchedAt(sort: Desc)], map: "ExternalDataSnapshot_cache_idx")
+  @@index([workspaceId, connectionId, store, country, language, device, metric, keyword, dataDate(sort: Desc)], map: "ExternalDataSnapshot_market_keyword_idx")
+  @@index([workspaceId, connectionId, appId, country, metric, dataDate(sort: Desc)], map: "ExternalDataSnapshot_app_market_idx")
+  @@index([appId, workspaceId])
+}
+
+model ExternalDataOverride {
+  id              String               @id @default(cuid())
+  workspaceId     String
+  workspace       Workspace            @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  connectionId    String
+  scopeKey        String
+  snapshotId      String
+  snapshot        ExternalDataSnapshot @relation(fields: [snapshotId, workspaceId, connectionId, scopeKey], references: [id, workspaceId, connectionId, scopeKey], onDelete: Cascade)
+  adoptedByUserId String
+  adoptedAt       DateTime             @default(now())
+
+  @@unique([workspaceId, connectionId, scopeKey])
+  @@index([snapshotId, workspaceId, connectionId, scopeKey], map: "ExternalDataOverride_snapshot_idx")
+}
+
+model ExternalDataUsage {
+  id                String                  @id @default(cuid())
+  workspaceId       String
+  workspace         Workspace               @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  connectionId      String
+  connection        ExternalDataConnection  @relation(fields: [connectionId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  credentialVersion Int
+  refreshId         String?
+  refresh           ExternalDataUsage?      @relation("ExternalDataRefresh", fields: [refreshId, workspaceId, connectionId], references: [id, workspaceId, connectionId], onDelete: Cascade)
+  requests          ExternalDataUsage[]     @relation("ExternalDataRefresh")
+  actorUserId       String
+  appIds            String[]                @default([])
+  snapshotIds       String[]                @default([])
+  kind              ExternalDataUsageKind
+  status            ExternalDataUsageStatus
+  endpoint          ExternalDataEndpoint?
+  chargeType        ExternalDataChargeType?
+  cacheHit          Boolean?
+  parameters        Json?
+  priceVersion      String?
+  estimatedCredits  Decimal                 @default(0) @db.Decimal(18, 6)
+  reservedCredits   Decimal                 @default(0) @db.Decimal(18, 6)
+  actualCredits     Decimal?                @db.Decimal(18, 6)
+  estimateExpiresAt DateTime?
+  confirmedAt       DateTime?
+  reservedAt        DateTime?
+  startedAt         DateTime?
+  settledAt         DateTime?
+  durationMs        Int?
+  errorCode         String?
+  createdAt         DateTime                @default(now())
+
+  @@unique([id, workspaceId, connectionId])
+  @@index([workspaceId, createdAt(sort: Desc), id])
+  @@index([workspaceId, kind, reservedAt])
+  @@index([connectionId, workspaceId])
+  @@index([refreshId, workspaceId, connectionId])
+  @@index([appIds], type: Gin)
+}
+
+model ExternalDataBudget {
+  workspaceId                  String                  @id
+  workspace                    Workspace               @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  csvConnectionId              String?
+  csvConnection                ExternalDataConnection? @relation("CsvExternalDataConnection", fields: [csvConnectionId, workspaceId], references: [id, workspaceId], onDelete: NoAction)
+  activeConnectionId           String?
+  activeConnection             ExternalDataConnection? @relation("ActiveExternalDataConnection", fields: [activeConnectionId, workspaceId], references: [id, workspaceId], onDelete: NoAction)
+  paidCallsPaused              Boolean                 @default(false)
+  volumeEnabled                Boolean                 @default(false)
+  difficultyEnabled            Boolean                 @default(false)
+  keywordRankingsEnabled       Boolean                 @default(false)
+  keywordSuggestionsEnabled    Boolean                 @default(false)
+  downloadEstimatesEnabled     Boolean                 @default(false)
+  revenueEstimatesEnabled      Boolean                 @default(false)
+  perRequestCredits            Decimal                 @default(20) @db.Decimal(18, 6)
+  dailyCredits                 Decimal                 @default(50) @db.Decimal(18, 6)
+  monthlyCredits               Decimal                 @default(500) @db.Decimal(18, 6)
+  minimumBalanceCredits        Decimal?                @db.Decimal(18, 6)
+  dailyWarningPercent          Int                     @default(80)
+  keywordMetricsTtlSeconds     Int                     @default(604800)
+  keywordRankingsTtlSeconds    Int                     @default(86400)
+  keywordSuggestionsTtlSeconds Int                     @default(604800)
+  emptyResultTtlSeconds        Int                     @default(86400)
+  updatedAt                    DateTime                @updatedAt
+
+  @@unique([activeConnectionId, workspaceId])
+  @@index([csvConnectionId, workspaceId])
+}
+
+model StoreReportRequest {
+  id                         String                @id @default(cuid())
+  workspaceId                String
+  workspace                  Workspace             @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  connectionId               String
+  connection                 StoreConnection       @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  appId                      String
+  app                        App                   @relation(fields: [appId], references: [id], onDelete: Cascade)
+  accessType                 String
+  state                      String                @default("requested")
+  remoteId                   String?
+  reportId                   String?
+  lastProcessingDate         DateTime?             @db.Date
+  detailedReportId           String?
+  detailedLastProcessingDate DateTime?             @db.Date
+  spikesJudgedThrough        DateTime?             @db.Date
+  createdAt                  DateTime              @default(now())
+  updatedAt                  DateTime              @updatedAt
+  instances                  StoreReportInstance[]
+
+  @@unique([appId, accessType])
+}
+
+model StoreReportInstance {
+  id             String             @id @default(cuid())
+  workspaceId    String
+  workspace      Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  requestId      String
+  request        StoreReportRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  appId          String
+  remoteId       String
+  granularity    String
+  processingDate DateTime           @db.Date
+  raw            Bytes
+  sizeInBytes    Int
+  segments       Int
+  fetchedAt      DateTime           @default(now())
+  appliedAt      DateTime?
+
+  @@unique([requestId, remoteId])
+  @@index([workspaceId, fetchedAt])
+}
+
+model StoreFunnelDay {
+  id                String    @id @default(cuid())
+  workspaceId       String
+  workspace         Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  appId             String
+  app               App       @relation(fields: [appId], references: [id], onDelete: Cascade)
+  date              DateTime  @db.Date
+  territory         String
+  country           String?
+  sourceType        String
+  pageType          String
+  impressions       Int       @default(0)
+  uniqueImpressions Int       @default(0)
+  pageViews         Int       @default(0)
+  uniquePageViews   Int       @default(0)
+  gets              Int       @default(0)
+  uniqueGets        Int       @default(0)
+  processingDate    DateTime  @db.Date
+
+  @@unique([appId, date, territory, sourceType, pageType])
+  @@index([appId, country, date])
+}
+
+model StoreFunnelPageDay {
+  id                String    @id @default(cuid())
+  workspaceId       String
+  workspace         Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  appId             String
+  app               App       @relation(fields: [appId], references: [id], onDelete: Cascade)
+  date              DateTime  @db.Date
+  territory         String
+  country           String?
+  pageTitle         String
+  impressions       Int       @default(0)
+  uniqueImpressions Int       @default(0)
+  pageViews         Int       @default(0)
+  uniquePageViews   Int       @default(0)
+  gets              Int       @default(0)
+  uniqueGets        Int       @default(0)
+  processingDate    DateTime  @db.Date
+
+  @@unique([appId, date, territory, pageTitle])
+  @@index([appId, country, date])
+}
+
+model StoreFunnelSearchTerm {
+  id           String    @id @default(cuid())
+  workspaceId  String
+  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  appId        String
+  app          App       @relation(fields: [appId], references: [id], onDelete: Cascade)
+  month        DateTime  @db.Date
+  term         String
+  normalized   String
+  visitors     Int       @default(0)
+  acquisitions Int       @default(0)
+  generation   String
+
+  @@unique([appId, month, term])
+  @@index([appId, normalized])
+}
+
+model SupportAccess {
+  id          String   @id @default(cuid())
+  actorUserId String
+  actorEmail  String
+  workspaceId String
+  action      String
+  outcome     String   @default("attempted")
+  detail      String?
+  reason      String?
+  createdAt   DateTime @default(now())
+
+  @@index([workspaceId, createdAt])
+  @@index([createdAt])
+}
+
+model AiSettings {
+  id               String   @id @default("default")
+  provider         String   @default("openai")
+  apiKeyCiphertext String?
+  baseUrl          String?
+  model            String?
+  updatedAt        DateTime @updatedAt
+}
+
+enum ReportChartType {
+  kpi
+  line
+  bar
+  funnel
+  table
+  ops
+}
+
+model Report {
+  id          String            @id @default(cuid())
+  workspaceId String
+  workspace   Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  chartType   ReportChartType
+  configJson  Json
+  templateKey String?
+  createdById String?
+  createdBy   User?             @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  widgets     DashboardWidget[]
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@unique([id, workspaceId])
+  @@unique([workspaceId, templateKey])
+  @@index([createdById])
+}
+
+model Dashboard {
+  id                String            @id @default(cuid())
+  workspaceId       String
+  workspace         Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name              String
+  description       String?
+  isDefault         Boolean           @default(false)
+  templateKey       String?
+  globalFiltersJson Json              @default("{}")
+  layoutVersion     Int               @default(0)
+  createdById       String?
+  createdBy         User?             @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  widgets           DashboardWidget[]
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  @@unique([id, workspaceId])
+  @@index([workspaceId, createdAt])
+  @@index([createdById])
+}
+
+model DashboardWidget {
+  id            String    @id @default(cuid())
+  workspaceId   String
+  dashboardId   String
+  dashboard     Dashboard @relation(fields: [dashboardId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  reportId      String?
+  report        Report?   @relation(fields: [reportId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  titleOverride String?
+  noteContent   String?
+  layoutJson    Json
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([dashboardId, workspaceId])
+  @@index([reportId, workspaceId])
+  @@index([workspaceId])
+}

@@ -1,0 +1,44 @@
+{
+  "name": "mcp",
+  "version": "0.0.1",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "bin": {
+    "asobeast-mcp": "dist/index.js"
+  },
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "test": "vitest run --passWithNoTests",
+    "test:cov": "vitest run --passWithNoTests --coverage",
+    "lint": "eslint src",
+    "wire-check": "node --test --test-reporter=spec scripts/wire-check.mjs"
+  },
+  "dependencies": {
+    "@asobeast/mcp-tools": "workspace:*",
+    "@asobeast/shared": "workspace:*",
+    "@modelcontextprotocol/server": "2.4.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@asobeast/typescript-config": "workspace:*",
+    "@eslint/js": "^9.39.5",
+    "@modelcontextprotocol/client": "2.4.0",
+    "@types/node": "^26.6.6",
+    "@vitest/coverage-v8": "5.1.1",
+    "eslint": "^9.39.5",
+    "tsup": "^9.0.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Web3xCooper/ASOSage.git"
+  },
+  "homepage": "https://github.com/Web3xCooper/ASOSage",
+  "bugs": {
+    "url": "https://github.com/Web3xCooper/ASOSage/issues"
+  }
+}

@@ -1,0 +1,343 @@
+import {
+  projectComparisonRow,
+  projectTrackedScores,
+} from '../keywords/apptweak-keyword-read';
+import { effectiveThreatChecks } from './apptweak-threat-checks';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  addUtcDays,
+  CompetitorAnalysis,
+  CompetitorDiscovery,
+  CompetitorItem,
+  CompetitorMetadataRow,
+  countChars,
+  KeywordComparison,
+  parseStoreUrl,
+  PositionMapPoint,
+  Store,
+  THREAT_WINDOW_DAYS,
+  TrackedKeywordItem,
+  utcDayOf,
+  visibility,
+} from '@asobeast/shared';
+import { QuotaService } from '../auth/quota.service';
+import { AppCaptureService } from '../apps/app-capture.service';
+import { toCompetitorItem } from '../apps/apps.mapper';
+import { KeywordsService } from '../keywords/keywords.service';
+import { PrismaService } from '../prisma/prisma.service';
+import {
+  competitorGapLists,
+  GapRow,
+  GapScope,
+  threatReadScope,
+} from './competitor-gap-lists';
+import { existingGapLists } from './competitor-gaps';
+import { recentChecks } from './competitor-recent-checks';
+import { aggregateDiscovery } from './discovery';
+import { loadDiscoveryRows } from './discovery-rows';
+import { DiscoveryQueryDto } from './dto/discovery-query.dto';
+import { LATEST_HOME_LISTING } from '../apps/listing';
+import { newestSnapshots } from '../apps/newest-home-snapshots';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function utcToday(): Date {
+  const now = new Date();
+  return new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+  );
+}
+
+interface AppRow {
+  id: string;
+  name: string | null;
+  store: Store;
+  delistedAt: Date | null;
+  snapshots: {
+    title: string;
+    subtitle: string | null;
+    ratingAvg: number | null;
+  }[];
+}
+
+const gapScope = (primaryId: string, competitors: AppRow[]): GapScope => ({
+  primaryId,
+  competitors: competitors.map((competitor) => ({
+    id: competitor.id,
+    delisted: competitor.delistedAt !== null,
+  })),
+});
+
+const gapRows = (
+  comparison: KeywordComparison,
+  tracked: ReadonlyMap<string, TrackedKeywordItem>,
+): GapRow[] =>
+  comparison.rows.map((row) => ({ row, item: tracked.get(row.keywordId) }));
+
+@Injectable()
+export class CompetitorsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly keywords: KeywordsService,
+    private readonly capture: AppCaptureService,
+    private readonly quota: QuotaService,
+  ) {}
+
+  async add(
+    primaryId: string,
+    url: string,
+    spend?: () => Promise<void>,
+  ): Promise<CompetitorItem> {
+    const primary = await this.prisma.app.findFirst({
+      where: { id: primaryId, isCompetitor: false },
+      select: { id: true, store: true, storeAppId: true, country: true },
+    });
+
+    if (!primary) {
+      throw new NotFoundException(`App ${primaryId} not found`);
+    }
+
+    const { store, storeAppId } = parseStoreUrl(url);
+    if (store !== primary.store) {
+      throw new BadRequestException(
+        'Competitor must be on the same store as the primary app',
+      );
+    }
+    if (storeAppId === primary.storeAppId) {
+      throw new ConflictException(
+        `${storeAppId} is the app you are adding competitors to. An app cannot be its own competitor.`,
+      );
+    }
+    const known = await this.prisma.app.findFirst({
+      where: { primaryAppId: primary.id, storeAppId, isCompetitor: true },
+    });
+    if (known) {
+      const newest = await newestSnapshots(this.prisma, [known.id]);
+      return toCompetitorItem(known, newest.get(known.id) ?? null);
+    }
+    await this.quota.assertRoom('competitors', primary.id);
+    await spend?.();
+
+    const { app, snapshot } = await this.capture.capture(
+      store,
+      storeAppId,
+      primary.country,
+      {
+        primaryAppId: primary.id,
+        admit: this.quota.admitCompetitor(primary.id),
+      },
+    );
+
+    return toCompetitorItem(app, snapshot);
+  }
+
+  async list(primaryId: string): Promise<CompetitorItem[]> {
+    await this.ensureApp(primaryId);
+    const competitors = await this.prisma.app.findMany({
+      where: { primaryAppId: primaryId },
+      orderBy: { createdAt: 'asc' },
+    });
+    const newest = await newestSnapshots(
+      this.prisma,
+      competitors.map(({ id }) => id),
+    );
+    return competitors.map((competitor) =>
+      toCompetitorItem(competitor, newest.get(competitor.id) ?? null),
+    );
+  }
+
+  async remove(primaryId: string, competitorId: string): Promise<void> {
+    const competitor = await this.prisma.app.findFirst({
+      where: {
+        id: competitorId,
+        primaryAppId: primaryId,
+      },
+      select: { id: true },
+    });
+    if (!competitor) {
+      throw new NotFoundException(`Competitor ${competitorId} not found`);
+    }
+    await this.prisma.app.delete({ where: { id: competitor.id } });
+  }
+
+  async analysis(
+    appId: string,
+    includeAppTweak = false,
+  ): Promise<CompetitorAnalysis> {
+    await this.ensureApp(appId);
+    const [nativeComparison, tracked, primary, competitors] = await Promise.all(
+      [
+        this.keywords.compare(appId, false, includeAppTweak, includeAppTweak),
+        this.keywords.listTracked(appId, undefined, undefined, {
+          includeAppTweak,
+        }),
+        this.appRow({ id: appId }),
+        this.prisma.app.findMany({
+          where: { primaryAppId: appId },
+          orderBy: { createdAt: 'asc' },
+          select: this.appSelect(),
+        }),
+      ],
+    );
+    if (!primary) {
+      throw new NotFoundException(`App ${appId} not found`);
+    }
+
+    const comparison = includeAppTweak
+      ? {
+          ...nativeComparison,
+          rows: nativeComparison.rows.map((row) =>
+            projectComparisonRow(row, appId),
+          ),
+        }
+      : nativeComparison;
+    const trackedById = new Map(
+      tracked.map((item) => [item.keywordId, projectTrackedScores(item)]),
+    );
+    const scope = gapScope(appId, competitors);
+    const rows = gapRows(comparison, trackedById);
+    const today = utcDayOf(new Date());
+    const read = threatReadScope(rows, scope);
+    const since = addUtcDays(today, -(THREAT_WINDOW_DAYS + 1));
+    const nativeChecks = await recentChecks(
+      this.prisma,
+      read.appIds,
+      read.keywordIds,
+      since,
+    );
+    const recent =
+      includeAppTweak && comparison.rows.some((row) => row.appTweak)
+        ? await effectiveThreatChecks(
+            this.prisma,
+            rows,
+            { ...read, store: primary.store, since, today },
+            nativeChecks,
+          )
+        : nativeChecks;
+
+    return {
+      metadataComparison: [
+        this.metadataRow(primary, true),
+        ...competitors.map((competitor) => this.metadataRow(competitor, false)),
+      ],
+      gaps: {
+        ...existingGapLists(comparison, trackedById),
+        ...competitorGapLists({ scope, rows, recent, today }),
+      },
+      positionMap: this.positionMap(primary, competitors, comparison),
+    };
+  }
+
+  async discovery(
+    appId: string,
+    query: Pick<DiscoveryQueryDto, 'days'>,
+  ): Promise<CompetitorDiscovery> {
+    const app = await this.prisma.app.findFirst({
+      where: { id: appId },
+      select: {
+        storeAppId: true,
+        country: true,
+        competitors: { select: { storeAppId: true } },
+        tracked: {
+          where: { active: true },
+          orderBy: { keywordId: 'asc' },
+          select: {
+            keyword: { select: { id: true, text: true, country: true } },
+          },
+        },
+      },
+    });
+    if (!app) {
+      throw new NotFoundException(`App ${appId} not found`);
+    }
+
+    const known = [
+      app.storeAppId,
+      ...app.competitors.map((competitor) => competitor.storeAppId),
+    ];
+    const since = new Date(utcToday().getTime() - query.days * DAY_MS);
+
+    const rows = await loadDiscoveryRows(
+      this.prisma,
+      app.tracked.map(({ keyword }) => keyword),
+      since,
+      known,
+    );
+
+    return {
+      windowDays: query.days,
+      items: aggregateDiscovery(rows, app.country),
+    };
+  }
+
+  private positionMap(
+    primary: AppRow,
+    competitors: AppRow[],
+    comparison: KeywordComparison,
+  ): PositionMapPoint[] {
+    const point = (app: AppRow, isYou: boolean): PositionMapPoint => ({
+      appId: app.id,
+      name: app.name,
+      isYou,
+      ratingAvg: app.snapshots[0]?.ratingAvg ?? null,
+      visibility: visibility(
+        comparison.rows.map((row) => ({
+          traffic: row.traffic,
+          position: isYou ? row.you : (row.positions[app.id] ?? null),
+        })),
+      ),
+    });
+    return [
+      point(primary, true),
+      ...competitors.map((competitor) => point(competitor, false)),
+    ];
+  }
+
+  private metadataRow(app: AppRow, isYou: boolean): CompetitorMetadataRow {
+    const snapshot = app.snapshots[0] ?? null;
+    return {
+      appId: app.id,
+      name: app.name,
+      isYou,
+      title: snapshot?.title ?? null,
+      titleChars: countChars(snapshot?.title ?? ''),
+      subtitle: snapshot?.subtitle ?? null,
+      subtitleChars: countChars(snapshot?.subtitle ?? ''),
+    };
+  }
+
+  private appSelect() {
+    return {
+      id: true,
+      name: true,
+      store: true,
+      delistedAt: true,
+      snapshots: {
+        ...LATEST_HOME_LISTING,
+        select: { title: true, subtitle: true, ratingAvg: true },
+      },
+    };
+  }
+
+  private async appRow(where: { id: string }): Promise<AppRow | null> {
+    return this.prisma.app.findFirst({
+      where,
+      select: this.appSelect(),
+    });
+  }
+
+  private async ensureApp(appId: string): Promise<void> {
+    const app = await this.prisma.app.findFirst({
+      where: { id: appId },
+      select: { id: true },
+    });
+    if (!app) {
+      throw new NotFoundException(`App ${appId} not found`);
+    }
+  }
+}

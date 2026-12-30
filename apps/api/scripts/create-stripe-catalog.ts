@@ -1,0 +1,181 @@
+import 'dotenv/config';
+import type Stripe from 'stripe';
+import {
+  BILLING_INTERVALS,
+  PAID_PLAN_NAMES,
+  PLANS,
+  type BillingInterval,
+  type PaidPlanName,
+} from '@asobeast/shared';
+import {
+  LEGAL_PRIVACY_URL,
+  LEGAL_TERMS_URL,
+  SAAS_TAX_CODE,
+  portalConfiguration,
+  syncPortal,
+  type PortalProduct,
+} from '../src/billing/portal-configuration';
+import {
+  CATALOG_CURRENCY,
+  PLAN_METADATA_KEY,
+  amountFor,
+  belongsToProduct,
+  chargesListPrice,
+  lookupKeyOf,
+} from '../src/billing/price-catalog';
+import { dashboardChecklist } from '../src/billing/dashboard-checklist';
+import { createStripeClient } from '../src/billing/stripe.client';
+
+const PRICE_TAX_BEHAVIOR = 'exclusive';
+
+type Say = (line: string) => void;
+
+async function productFor(
+  stripe: Stripe,
+  plan: PaidPlanName,
+): Promise<Stripe.Product> {
+  const lookup = `asobeast_${plan}`;
+  const existing = await stripe.products.search({
+    query: `metadata['${PLAN_METADATA_KEY}']:'${plan}'`,
+    limit: 1,
+  });
+  if (existing.data[0]) return existing.data[0];
+
+  return stripe.products.create(
+    {
+      name: `ASO Sage ${PLANS[plan].displayName}`,
+      tax_code: SAAS_TAX_CODE,
+      metadata: { [PLAN_METADATA_KEY]: plan },
+    },
+    { idempotencyKey: `product_${lookup}` },
+  );
+}
+
+async function priceFor(
+  stripe: Stripe,
+  product: Stripe.Product,
+  plan: PaidPlanName,
+  interval: BillingInterval,
+): Promise<Stripe.Price> {
+  const lookupKey = lookupKeyOf(plan, interval);
+  const existing = await stripe.prices.list({
+    lookup_keys: [lookupKey],
+    active: true,
+    limit: 1,
+  });
+  const found = existing.data[0];
+  if (
+    found &&
+    belongsToProduct(found, product.id) &&
+    chargesListPrice(found, { plan, interval })
+  ) {
+    return found;
+  }
+  if (found) {
+    throw new Error(
+      `price ${found.id} carries ${lookupKey} but is not the list price of ${product.id}; archive it or move the lookup key before running this again`,
+    );
+  }
+
+  return stripe.prices.create(
+    {
+      product: product.id,
+      currency: CATALOG_CURRENCY,
+      unit_amount: amountFor(plan, interval) * 100,
+      recurring: { interval },
+      lookup_key: lookupKey,
+      tax_behavior: PRICE_TAX_BEHAVIOR,
+      metadata: { [PLAN_METADATA_KEY]: plan },
+    },
+    { idempotencyKey: `price_${lookupKey}` },
+  );
+}
+
+async function ensureTaxBehaviour(
+  stripe: Stripe,
+  price: Stripe.Price,
+  say: Say,
+): Promise<void> {
+  if (price.tax_behavior !== 'unspecified') return;
+  await stripe.prices.update(price.id, { tax_behavior: PRICE_TAX_BEHAVIOR });
+  say(`updated price ${price.id} to ${PRICE_TAX_BEHAVIOR} tax behaviour`);
+}
+
+async function ensureTaxCode(
+  stripe: Stripe,
+  product: Stripe.Product,
+  say: Say,
+): Promise<void> {
+  const current =
+    typeof product.tax_code === 'string'
+      ? product.tax_code
+      : product.tax_code?.id;
+  if (current === SAAS_TAX_CODE) return;
+  await stripe.products.update(product.id, { tax_code: SAAS_TAX_CODE });
+  say(`updated product ${product.id} to tax code ${SAAS_TAX_CODE}`);
+}
+
+async function ensurePortal(
+  stripe: Stripe,
+  products: PortalProduct[],
+  webUrl: string | undefined,
+  say: Say,
+): Promise<string> {
+  if (!webUrl) {
+    say('WEB_PUBLIC_URL is empty, so the portal keeps no default return url');
+  }
+  const desired = portalConfiguration({
+    products,
+    termsUrl: LEGAL_TERMS_URL,
+    privacyUrl: LEGAL_PRIVACY_URL,
+    returnUrl: webUrl ? `${webUrl}/settings` : undefined,
+  });
+  return syncPortal(stripe.billingPortal.configurations, desired, say);
+}
+
+async function main(): Promise<void> {
+  const stripe = createStripeClient(process.env.STRIPE_SECRET_KEY);
+  if (!stripe) throw new Error('STRIPE_SECRET_KEY is not set');
+  const managedPayments = process.env.STRIPE_MANAGED_PAYMENTS === 'true';
+  const say: Say = (line) => process.stdout.write(`${line}\n`);
+  const lines: string[] = [];
+  const products: PortalProduct[] = [];
+
+  for (const plan of PAID_PLAN_NAMES) {
+    const product = await productFor(stripe, plan);
+    await ensureTaxCode(stripe, product, say);
+    const prices: string[] = [];
+    for (const interval of BILLING_INTERVALS) {
+      const price = await priceFor(stripe, product, plan, interval);
+      await ensureTaxBehaviour(stripe, price, say);
+      prices.push(price.id);
+      lines.push(`${lookupKeyOf(plan, interval)} ${price.id}`);
+    }
+    products.push({ id: product.id, prices });
+  }
+
+  const portal = await ensurePortal(
+    stripe,
+    products,
+    process.env.WEB_PUBLIC_URL,
+    say,
+  );
+  say(lines.join('\n'));
+  say(`portal configuration ${portal}`);
+  say(
+    'the api resolves these prices by lookup key; setting STRIPE_PRICE_* replaces the whole catalog with the four ids it names',
+  );
+  say(
+    managedPayments
+      ? '\ncheckout sells through Stripe Managed Payments; set these in the dashboard, which the api cannot reach:'
+      : '\ncheckout sells as this business; set these in the dashboard, which the api cannot reach:',
+  );
+  for (const item of dashboardChecklist(managedPayments)) say(`  [ ] ${item}`);
+}
+
+main().catch((error: unknown) => {
+  process.stderr.write(
+    `${error instanceof Error ? error.message : String(error)}\n`,
+  );
+  process.exitCode = 1;
+});

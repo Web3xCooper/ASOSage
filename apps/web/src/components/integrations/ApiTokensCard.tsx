@@ -1,0 +1,301 @@
+"use client";
+
+import { useLocale, useTranslations } from "next-intl";
+import { useState } from "react";
+import type { FormEvent } from "react";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type UseQueryResult,
+} from "@tanstack/react-query";
+import { Check, Copy, Loader2, Plus } from "lucide-react";
+import { toast } from "sonner";
+import {
+  API_TOKEN_SCOPES,
+  DEFAULT_API_TOKEN_SCOPE,
+  type ApiTokenCreated,
+  type ApiTokenItem,
+  type ApiTokenScope,
+} from "@asobeast/shared";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { ApiError, createApiToken } from "@/lib/api";
+import { armFocusHandoff, useFocusClaim } from "@/lib/focus-handoff";
+import { formatNumber } from "@/lib/format";
+import { apiTokensOptions, invalidateApiTokenMutation } from "@/lib/queries";
+import { useAuth } from "@/components/auth/use-auth";
+import {
+  InlineQueryError,
+  failedRead,
+} from "@/components/layout/InlineQueryError";
+import { useSingleFlight } from "@/lib/single-flight";
+import { PanelBody, SettingsPanel } from "@/components/settings/SettingsPanel";
+import { TokensTable } from "./TokensTable";
+
+const NEVER_EXPIRES = "never";
+
+const EXPIRY_CHOICES = [NEVER_EXPIRES, "30", "90", "365"] as const;
+
+const TOKEN_DONE_FOCUS_KEY = "api-token-done";
+
+function TokenSecret({
+  created,
+  onDone,
+}: {
+  created: ApiTokenCreated;
+  onDone: () => void;
+}) {
+  const translate = useTranslations("workspace.integrations");
+  const [copied, setCopied] = useState(false);
+  const claimFocus = useFocusClaim(TOKEN_DONE_FOCUS_KEY);
+
+  async function copy() {
+    try {
+      if (!navigator.clipboard) {
+        throw new Error("clipboard unavailable");
+      }
+      await navigator.clipboard.writeText(created.token);
+      setCopied(true);
+      toast.success(translate("tokenCopied"));
+    } catch {
+      toast.error(translate("copyFailed"));
+    }
+  }
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>{translate("copyYourToken")}</DialogTitle>
+        <DialogDescription>{translate("tokenShownOnce")}</DialogDescription>
+      </DialogHeader>
+      <DialogBody>
+        <div className="flex items-center gap-2">
+          <Input
+            readOnly
+            value={created.token}
+            aria-label={translate("newTokenAria")}
+            className="font-mono md:text-caption"
+          />
+          <Button
+            type="button"
+            variant="outline"
+            size="icon-sm"
+            aria-label={translate("copyToken")}
+            onClick={() => void copy()}
+          >
+            {copied ? <Check /> : <Copy />}
+          </Button>
+        </div>
+      </DialogBody>
+      <DialogFooter>
+        <Button ref={claimFocus} type="button" onClick={onDone}>
+          {translate("done")}
+        </Button>
+      </DialogFooter>
+    </>
+  );
+}
+
+function TokenForm({ onCreated }: { onCreated: (t: ApiTokenCreated) => void }) {
+  const translate = useTranslations("workspace.integrations");
+  const queryClient = useQueryClient();
+  const [name, setName] = useState("");
+  const [scope, setScope] = useState<ApiTokenScope>(DEFAULT_API_TOKEN_SCOPE);
+  const [expiry, setExpiry] = useState(NEVER_EXPIRES);
+  const [error, setError] = useState<string | null>(null);
+
+  const mutation = useMutation({
+    mutationFn: () =>
+      createApiToken({
+        name: name.trim(),
+        scope,
+        ...(expiry === NEVER_EXPIRES ? {} : { expiresInDays: Number(expiry) }),
+      }),
+    onSuccess: (result) => {
+      invalidateApiTokenMutation(queryClient);
+      onCreated(result);
+    },
+    onError: (err) => {
+      setError(
+        err instanceof ApiError
+          ? err.envelope.message
+          : translate("createTokenFailed"),
+      );
+    },
+  });
+  const createOnce = useSingleFlight(mutation);
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+    if (name.trim() === "") {
+      setError(translate("nameRequired"));
+      return;
+    }
+    armFocusHandoff(TOKEN_DONE_FOCUS_KEY);
+    createOnce();
+  }
+
+  return (
+    <form onSubmit={submit} className="flex min-h-0 flex-col gap-4">
+      <DialogHeader>
+        <DialogTitle>{translate("newAPIToken")}</DialogTitle>
+        <DialogDescription>
+          {translate("newTokenDescription")}
+        </DialogDescription>
+      </DialogHeader>
+      <DialogBody>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="token-name">{translate("name")}</Label>
+          <Input
+            id="token-name"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            placeholder={translate("namePlaceholder")}
+            aria-invalid={error !== null}
+          />
+        </div>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="token-scope">{translate("scope")}</Label>
+          <Select
+            value={scope}
+            onValueChange={(next) => setScope(next as ApiTokenScope)}
+          >
+            <SelectTrigger id="token-scope">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {API_TOKEN_SCOPES.map((option) => (
+                <SelectItem key={option} value={option}>
+                  {translate(`scopes.${option}`)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <p className="text-caption text-muted-foreground">
+            {translate("scopeHelp")}
+          </p>
+        </div>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="token-expiry">{translate("expiry")}</Label>
+          <Select value={expiry} onValueChange={setExpiry}>
+            <SelectTrigger id="token-expiry">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {EXPIRY_CHOICES.map((choice) => (
+                <SelectItem key={choice} value={choice}>
+                  {translate(`expiryChoices.${choice}`)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        {error ? <p className="text-dense text-destructive">{error}</p> : null}
+      </DialogBody>
+      <DialogFooter>
+        <Button type="submit" aria-disabled={mutation.isPending || undefined}>
+          {mutation.isPending ? <Loader2 className="animate-spin" /> : null}
+          {translate("createToken")}
+        </Button>
+      </DialogFooter>
+    </form>
+  );
+}
+
+function CreateTokenDialog() {
+  const translate = useTranslations("workspace.integrations");
+  const [open, setOpen] = useState(false);
+  const [created, setCreated] = useState<ApiTokenCreated | null>(null);
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="outline" size="sm">
+          <Plus />
+          {translate("newToken")}
+        </Button>
+      </DialogTrigger>
+      <DialogContent onCloseAutoFocus={() => setCreated(null)}>
+        {created ? (
+          <TokenSecret created={created} onDone={() => setOpen(false)} />
+        ) : (
+          <TokenForm onCreated={setCreated} />
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function TokensBody({ read }: { read: UseQueryResult<ApiTokenItem[]> }) {
+  const translate = useTranslations("workspace.integrations");
+  if (failedRead(read)) {
+    return (
+      <PanelBody>
+        <InlineQueryError message={translate("tokensLoadFailed")} read={read} />
+      </PanelBody>
+    );
+  }
+  if (!read.data) return null;
+  if (read.data.length === 0) {
+    return (
+      <p className="mx-auto max-w-prose px-(--card-spacing) py-8 text-center text-body text-muted-foreground">
+        {translate("noTokens")}
+      </p>
+    );
+  }
+  return <TokensTable tokens={read.data} />;
+}
+
+export function ApiTokensCard() {
+  const translate = useTranslations("workspace.integrations");
+  const locale = useLocale();
+  const { status, isLoading } = useAuth();
+  const authenticated = Boolean(status?.authenticated);
+  const read = useQuery({ ...apiTokensOptions, enabled: authenticated });
+
+  if (isLoading || !status?.authenticated) return null;
+
+  const tokens = read.data ?? [];
+  const expired = tokens.filter((token) => token.expired).length;
+  const count = formatNumber(tokens.length, locale);
+
+  return (
+    <SettingsPanel
+      title={translate("apiTokens")}
+      action={<CreateTokenDialog />}
+      footer={
+        tokens.length > 0 ? (
+          <p>
+            {translate(expired > 0 ? "tokenFooterExpired" : "tokenFooter", {
+              total: tokens.length,
+              count,
+              expired: formatNumber(expired, locale),
+            })}
+          </p>
+        ) : null
+      }
+    >
+      <TokensBody read={read} />
+    </SettingsPanel>
+  );
+}

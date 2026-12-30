@@ -1,0 +1,33 @@
+---
+title: "第三方服务"
+description: "官方 ASO Sage 服务使用的基础设施、数据源和可选集成。"
+sidebarTitle: "子处理方"
+icon: share-2
+keywords: ["privacy","subprocessors","hosting","railway","cloudflare"]
+---
+
+以下清单概述了[隐私政策](https://asosage.com/privacy)所列的官方实例第三方服务。自托管实例的提供商取决于运营者的配置。
+
+## 基础设施和数据源
+
+| 服务 | 用途 |
+| --- | --- |
+| Railway | 托管应用、PostgreSQL 数据库以及 Redis 队列和缓存，处理应用流量并承载应用和任务数据 |
+| Cloudflare | 提供 DNS，并通过 Email Routing 转发发往支持邮箱的来信 |
+| Apple App Store、Google Play | 提供公开的商店页面、排名等数据，接收访问这些数据所需的商店查询 |
+
+文档站托管商待定。
+
+## 仅在启用时使用的服务
+
+| 服务 | 用途 |
+| --- | --- |
+| SMTP 中继 | 发送配置启用的邮件，接收收件人地址和邮件内容 |
+| AppTweak | 接收已连接的令牌以及所请求的应用、关键词或市场数据 |
+| App Store Connect、Google Play Console | 使用连接所需的授权凭据读取已连接账号的商店数据和报告 |
+| Google OAuth | 在集成启用且工作区可用时，授权访问 Google Play Console 报告 |
+| OpenAI、OpenRouter 或其他 OpenAI 兼容提供商 | 处理启用的 AI 功能所需的输入，可能包含应用元数据、截图、关键词、评论、草稿或待翻译文本 |
+| Sentry | 在配置启用时接收经过清理的错误诊断信息，官方免费实例关闭 API 错误上报 |
+| Webshare | 转发符合条件的商店请求，可接收相应的商店查询数据 |
+| 商店状态订阅源 | 接收定期的公开状态查询 |
+| Webhook 目标 | 接收已启用的告警数据，目标可以是 Slack、Discord、Microsoft Teams、Telegram、Google Chat 或自定义端点 |

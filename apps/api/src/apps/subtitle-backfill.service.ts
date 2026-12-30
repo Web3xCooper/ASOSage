@@ -1,0 +1,84 @@
+import { InjectQueue } from '@nestjs/bullmq';
+import { Injectable, Logger } from '@nestjs/common';
+import { App, AppSnapshot } from '@prisma/client';
+import { Queue } from 'bullmq';
+import { WorkspaceContext } from '../common/tenancy/workspace-context';
+import { PAGE_RETRY_OPTIONS } from '../jobs/job-options';
+import {
+  JOBS,
+  QUEUES,
+  ResolveSubtitlePayload,
+  resolveSubtitleJobId,
+} from '../jobs/jobs.types';
+import { KeywordsService } from '../keywords/keywords.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { StoreRequestError } from '../store-providers/errors';
+import { StoreProviderRegistry } from '../store-providers/store-provider.registry';
+import { HOME_LISTING } from './listing';
+
+@Injectable()
+export class SubtitleBackfill {
+  private readonly logger = new Logger(SubtitleBackfill.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly registry: StoreProviderRegistry,
+    private readonly keywords: KeywordsService,
+    private readonly workspace: WorkspaceContext,
+    @InjectQueue(QUEUES.APP_STORE) private readonly appStoreQueue: Queue,
+  ) {}
+
+  async request(app: App, snapshot: AppSnapshot): Promise<void> {
+    const payload: ResolveSubtitlePayload = {
+      ...this.workspace.scopeFor('a subtitle backfill'),
+      appId: app.id,
+      snapshotId: snapshot.id,
+    };
+    try {
+      await this.appStoreQueue.add(JOBS.RESOLVE_SUBTITLE, payload, {
+        ...PAGE_RETRY_OPTIONS,
+        jobId: resolveSubtitleJobId(app.id),
+      });
+    } catch (error: unknown) {
+      this.logger.error(
+        `could not queue the subtitle backfill for ${app.id}, so its subtitle waits for the next refresh`,
+        error,
+      );
+    }
+  }
+
+  async resolve({ appId, snapshotId }: ResolveSubtitlePayload): Promise<void> {
+    const app = await this.prisma.app.findFirst({
+      where: { id: appId },
+      select: { store: true, storeAppId: true, country: true },
+    });
+    const imported = await this.prisma.appSnapshot.findFirst({
+      where: { id: snapshotId, appId, ...HOME_LISTING },
+      select: { capturedAt: true },
+    });
+    if (!app || !imported) return;
+
+    const listing = await this.registry
+      .get(app.store)
+      .getApp(app.storeAppId, app.country);
+    if (listing.subtitleUnavailable) {
+      throw new StoreRequestError(
+        app.store,
+        'page',
+        'the product page is still unreadable',
+      );
+    }
+    if (listing.subtitle === undefined) return;
+
+    await this.prisma.appSnapshot.updateMany({
+      where: {
+        appId,
+        ...HOME_LISTING,
+        subtitle: null,
+        capturedAt: { gte: imported.capturedAt },
+      },
+      data: { subtitle: listing.subtitle, subtitleUnread: false },
+    });
+    await this.keywords.syncFromLaterSnapshot(appId);
+  }
+}

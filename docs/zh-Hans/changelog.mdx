@@ -1,0 +1,39 @@
+---
+title: 更新日志
+description: "Release Please 负责 ASO Sage 的版本、标签和 CHANGELOG.md；开源版本线从 0.0.1 开始。"
+icon: history
+mode: center
+keywords: ["changelog","releases","versions","release please","what's new"]
+---
+
+Release Please 负责版本、标签和 `CHANGELOG.md`。仓库中生成的文件是完整记录，本页面有意不复制它，因为第二份副本会逐渐不一致。
+
+## 版本线
+
+ASO Sage 的自有版本线从 `0.0.1` 开始。应用中折叠归档以及 `CHANGELOG.md` 里的 `1.x`、`2.x` 条目均为上游 AsoBeast 历史，不是 ASO Sage 版本。首个开源版本包含的下游改动请参阅 [CHANGES.md](https://github.com/Web3xCooper/ASOSage/blob/main/CHANGES.md)。
+
+## 版本线承诺什么？
+
+在整个主版本期间，以下三个界面保持兼容：HTTP 契约、`@asobeast/shared` 契约类型和 MCP 工具界面。破坏其中任何一项都需要提升到下一个主版本，其发布说明会注明破坏性内容。
+
+环境变量、数据库架构和内部模块不在该承诺范围内，每次架构变化都会作为向前的 Prisma 迁移发布。请参阅[升级和回滚](/zh-Hans/install/upgrade)。
+
+## 查看应用中的变化
+
+应用侧边栏底部的 **更新日志** 会打开当前 ASO Sage 版本说明，上游 `1.x`、`2.x` 条目收纳在折叠归档中。每个版本列出新增、改进和修复内容，不包含代码。该项图标上的红点表示自你上次打开页面后有新版本到达。浏览器会记住你最后打开的版本，因此红点按浏览器区分，并会在你打开页面后立即清除。
+
+## 阅读发布说明
+
+<CardGroup cols={2}>
+  <Card title="版本发布" icon="tag" href="https://github.com/Web3xCooper/ASOSage/releases">
+    版本说明、源码归档和下游变更记录。
+  </Card>
+
+  <Card title="CHANGELOG.md" icon="file-text" href="https://github.com/Web3xCooper/ASOSage/blob/main/CHANGELOG.md">
+    仓库中完整的生成版更新日志。
+  </Card>
+</CardGroup>
+
+每次升级前请阅读发布说明。运营者必须采取行动的事项会出现在提交主题或破坏性变更页脚中，这些内容会进入更新日志。
+
+应用侧边栏底部的版本号会打开你实例所运行版本的说明。

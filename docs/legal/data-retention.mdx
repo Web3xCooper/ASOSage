@@ -1,0 +1,83 @@
+---
+title: "Data export, deletion and retention"
+sidebarTitle: Export and deletion
+description: "Export every row your workspace owns, delete the workspace with a reversible grace period, and read the two honest limits on what deletion can reach."
+icon: database
+keywords: ["export","deletion","gdpr","retention","backups","ndjson"]
+---
+
+Your data is yours. This page says exactly how to take it out, how to erase it, and where erasure stops.
+
+## Export everything
+
+`GET /account/export` streams every row your workspace owns as newline delimited JSON. No support ticket, no waiting, no partial archive.
+
+```bash
+curl --silent --location \
+  --header 'Authorization: Bearer asob_your_token' \
+  --output asobeast-export.ndjson \
+  https://instance.example/api/backend/account/export
+```
+
+The first line is a manifest naming every table and its row count. Every line after it is one row:
+
+```json
+{"manifest":{"workspaceId":"ws_...","exportedAt":"2026-08-15T09:00:00.000Z","format":"ndjson","tables":[{"table":"app","rows":5}]}}
+{"table":"app","row":{"id":"...","store":"APP_STORE","name":"Focus Timer"}}
+```
+
+What the archive contains:
+
+| Included | Excluded |
+| --- | --- |
+| Workspace, users, personal API tokens, invites | Password hashes |
+| Apps, groups, snapshots, tracked keywords with their phrases | Personal API token hashes |
+| Rankings, category ranks, followed top charts, reviews, listing changes | Webhook signing secrets |
+| Audits, audit scores, action items | Password recovery and email confirmation state of every member |
+| Webhooks, email alerts, delivery log and alert events | Internal operational state such as session versions |
+|  | Anything owned by another workspace |
+
+The export excludes credentials, account recovery state and internal operational records.
+
+Export stays available while a workspace is suspended, unentitled or scheduled for deletion. Losing access to capacity never means losing access to your data.
+
+The response is sent in chunks as the rows are read. The manifest counts each table when the download starts, and the rows are then read in pages. A complete download ends normally and holds every row that existed for the whole download, each exactly once. A row written or deleted while it runs, for example by the daily run or the retention job, can add or remove a line, so the line count of a table matches the manifest exactly when nothing wrote to the workspace during the download. If the server cannot finish, for example because the client stops reading for a minute, it closes the connection instead of ending the response, so a client reports a broken transfer rather than a short file that looks whole. When a script depends on a complete archive, check that the download ended normally, compare the line counts with the manifest, and download again at a quiet time if they differ.
+
+<Note>
+  A large workspace produces a large stream. Call the API directly with a personal API token rather than through the web origin proxy, which applies a per request timeout.
+</Note>
+
+Per resource CSV and JSON export is still available in the application. See [Export your data](/guides/export-data).
+
+## Delete the workspace
+
+Deletion is confirmed, delayed and reversible. An immediate irreversible delete behind one click is a support incident waiting to happen.
+
+<Steps>
+  <Step title="Request it">
+    As the workspace owner, open **Settings**, go to **Workspace** and press **Delete workspace**. The dialog asks, optionally, why you are leaving (Prefer not to say is the default) and enables its action only once you type `DELETE`. From the API, send `POST /account/deletion` with `{"confirm":"DELETE"}`. Anything other than the literal `DELETE` is refused. An optional `reason` takes one value from a fixed list (`too-expensive`, `missing-feature`, `not-using`, `switched-tool` or `other`) and never free text, so it cannot carry personal data past the erasure. The workspace of the platform operator answers `409 Conflict` while other accounts exist, as [Deleting the operator workspace](/security/admin-surfaces#deleting-the-operator-workspace) explains.
+  </Step>
+  <Step title="Nothing happens yet">
+    The workspace keeps running during the configured grace period. Members see the earliest erasure date. **Settings** and `GET /account/deletion` show the request status.
+  </Step>
+  <Step title="Change your mind">
+    During the grace period, the owner can press **Cancel deletion** in **Settings** or send `DELETE /account/deletion`. Members can view the status.
+  </Step>
+  <Step title="Erasure">
+    The retention job removes the workspace and its associated data after the grace period. The request status gives the earliest erasure date. Actual timing depends on the job schedule.
+  </Step>
+</Steps>
+
+### What erasure removes
+
+Everything the workspace owns: the workspace, its users, personal API tokens and invites, apps and groups, snapshots, tracked keywords, rankings, category ranks, followed top charts, reviews, listing changes, audits, audit scores, action items, webhooks, email alerts, the delivery log and alert events.
+
+An end to end test seeds a row in **every** tenant owned table, deletes the workspace, and asserts each one is gone. The same test fails if a future table is added without being covered, which is what keeps this list true rather than aspirational.
+
+### What erasure does not remove
+
+Shared public store data can remain. Limited records may also be kept for security, troubleshooting or legal requirements, including support access audit records and anonymous workspace departure records. Deletion removes applicable data from live systems. Backup copies expire as backups rotate.
+
+## Retention while the workspace is alive
+
+Retention depends on deployment settings, the type of data, and security and legal requirements. Self-hosted operators can review the `RETENTION_*` cleanup settings and `ACCOUNT_DELETION_GRACE_DAYS` in the [configuration reference](/configuration/reference) and manage their own backup and log retention. For the official instance and privacy requests, see the [Privacy Policy](https://asosage.com/privacy).

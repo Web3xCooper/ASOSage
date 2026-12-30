@@ -1,0 +1,58 @@
+import { SOURCE_LOCALE, type Locale } from '@asobeast/shared';
+import { translator } from '../../i18n/translator';
+import { CallToAction } from '../../mail/call-to-action';
+import { FooterLine } from '../../mail/email-footer';
+import { EmailLayout } from '../../mail/email-layout';
+import { hostOf } from '../../mail/email-links';
+import { EmailHeading, EmailParagraph } from '../../mail/email-text';
+import { Notice } from '../../mail/notice';
+import { renderEmail, type EmailContent } from '../../mail/render-email';
+
+export interface VerificationEmailProps {
+  locale?: Locale;
+  origin: string | null;
+  address: string;
+  link: string;
+  hours: number;
+}
+
+export function VerificationEmail({
+  locale = SOURCE_LOCALE,
+  origin,
+  address,
+  link,
+  hours,
+}: VerificationEmailProps) {
+  const t = translator.bind(locale, 'mail');
+  const message = t('verificationMessage', { address });
+  const host = hostOf(origin);
+  return (
+    <EmailLayout
+      locale={locale}
+      preview={message}
+      origin={origin}
+      footer={
+        <FooterLine>
+          {host
+            ? t('verificationFooterAtHost', { host })
+            : t('verificationFooter')}
+        </FooterLine>
+      }
+    >
+      <EmailHeading>{t('verificationHeading')}</EmailHeading>
+      <EmailParagraph>{message}</EmailParagraph>
+      <CallToAction href={link} label={t('verificationButton')} />
+      <Notice>{t('verificationNotice', { hours })}</Notice>
+    </EmailLayout>
+  );
+}
+
+export function verificationEmail(
+  props: VerificationEmailProps,
+): Promise<EmailContent> {
+  const { locale = SOURCE_LOCALE } = props;
+  return renderEmail(
+    translator.format(locale, 'mail', 'verificationSubject'),
+    <VerificationEmail {...props} />,
+  );
+}

@@ -1,0 +1,33 @@
+---
+title: "Third-party services"
+description: "Infrastructure, data sources and optional integrations used by the official ASO Sage service."
+sidebarTitle: Subprocessors
+icon: share-2
+keywords: ["privacy","subprocessors","hosting","railway","cloudflare"]
+---
+
+This list summarises the third-party services for the official instance described in the [Privacy Policy](https://asosage.com/privacy). Providers for a self-hosted instance depend on its operator's configuration.
+
+## Infrastructure and data sources
+
+| Service | Purpose |
+| --- | --- |
+| Railway | Hosts the application, PostgreSQL database and Redis queue and cache. Handles application traffic and holds application and job data. |
+| Cloudflare | Provides DNS and forwards incoming support mail through Email Routing. |
+| Apple App Store and Google Play | Provide public storefront data such as listings and rankings. Receive the store queries needed to retrieve it. |
+
+The documentation hosting provider is to be determined.
+
+## Services used only when enabled
+
+| Service | Purpose |
+| --- | --- |
+| SMTP relay | Sends configured email and receives recipient addresses and message content. |
+| AppTweak | Receives the connected token and requested app, keyword or market data. |
+| App Store Connect and Google Play Console | Use the credentials needed for the connection to retrieve store data and reports from connected accounts. |
+| Google OAuth | Authorises access to Google Play Console reports when the integration is configured and available to the workspace. |
+| OpenAI, OpenRouter or another OpenAI-compatible provider | Receives inputs for enabled AI features, which can include app metadata, screenshots, keywords, reviews, drafts or text to translate. |
+| Sentry | Receives scrubbed error diagnostics when configured. API error reporting is off for the official free instance. |
+| Webshare | Carries eligible store requests and can receive the associated store query data. |
+| Store status feeds | Receive periodic requests for public status information. |
+| Webhook destinations | Receive enabled alert data. Destinations can include Slack, Discord, Microsoft Teams, Telegram, Google Chat or a custom endpoint. |

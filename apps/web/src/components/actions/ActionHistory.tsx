@@ -1,0 +1,38 @@
+import { useTranslations } from "next-intl";
+import type { ActionEventItem } from "@asobeast/shared";
+import { LocalTime } from "@/components/layout/LocalTime";
+import { useViewerZone } from "@/lib/use-viewer-zone";
+import { historyEntries } from "./action-history";
+
+export function ActionHistory({ events }: { events: ActionEventItem[] }) {
+  const translate = useTranslations("actions");
+  const zone = useViewerZone();
+  if (events.length === 0) {
+    return (
+      <p className="text-body text-muted-foreground">
+        {translate("noHistoryRecordedYet")}
+      </p>
+    );
+  }
+
+  return (
+    <ol className="flex list-none flex-col gap-3 p-0">
+      {historyEntries(events, zone).map((entry) => (
+        <li key={entry.id} className="flex flex-col gap-0.5">
+          <span className="text-body font-medium">
+            {entry.label}
+            {entry.detail ? (
+              <span className="font-normal text-muted-foreground">
+                {" "}
+                · {entry.detail}
+              </span>
+            ) : null}
+          </span>
+          <span className="text-caption text-muted-foreground">
+            <LocalTime value={entry.date} /> · {entry.actor}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
