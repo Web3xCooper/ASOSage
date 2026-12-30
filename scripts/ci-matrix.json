@@ -6,23 +6,31 @@
     "include": [
       {
         "suite": "app-1",
-        "projects": "--project=app --shard=1/4 --workers=4"
+        "projects": "--project=app --shard=1/5"
       },
       {
         "suite": "app-2",
-        "projects": "--project=app --shard=2/4 --workers=4"
+        "projects": "--project=app --shard=2/5"
       },
       {
         "suite": "app-3",
-        "projects": "--project=app --shard=3/4 --workers=4"
+        "projects": "--project=app --shard=3/5"
       },
       {
         "suite": "app-4",
-        "projects": "--project=app --shard=4/4 --workers=4"
+        "projects": "--project=app --shard=4/5"
       },
       {
-        "suite": "states-webkit",
-        "projects": "--project=actions --project=actions-queue --project=actions-sheet --project=actions-double-click --project=actions-states --project=webkit --no-deps --workers=1"
+        "suite": "app-5",
+        "projects": "--project=app --shard=5/5"
+      },
+      {
+        "suite": "states",
+        "projects": "--project=actions --project=actions-queue --project=actions-sheet --project=actions-double-click --project=actions-states --no-deps --workers=1"
+      },
+      {
+        "suite": "webkit",
+        "projects": "--project=webkit"
       }
     ]
   }
