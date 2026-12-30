@@ -484,6 +484,12 @@ import {
   type SupportActionResult,
   webhookChannelOf,
   coveragePreviewOverflow,
+  REPORT_AGGREGATIONS,
+  REPORT_CHARTS,
+  REPORT_METRICS,
+  REPORT_TEMPLATES,
+  type ReportMetric,
+  type ReportingCatalog,
 } from "@asobeast/shared";
 import { SETUP_SESSION_COOKIE } from "./setup-session.mts";
 import {
@@ -3207,7 +3213,28 @@ function chartAnswer(req: IncomingMessage): [number, unknown] {
   ];
 }
 
+const reportingCatalog: ReportingCatalog = {
+  apps: [],
+  metrics: (Object.keys(REPORT_METRICS) as ReportMetric[]).map((id) => {
+    const [source, unit, dimensions] = REPORT_METRICS[id];
+    return { id, source, unit, dimensions };
+  }),
+  templates: REPORT_TEMPLATES,
+  charts: REPORT_CHARTS,
+  aggregations: REPORT_AGGREGATIONS,
+};
+
 const routes: Route[] = [
+  {
+    method: "GET",
+    pattern: /^\/reporting\/catalog$/,
+    handler: (_p, _req, res) => json(res, 200, reportingCatalog),
+  },
+  {
+    method: "GET",
+    pattern: /^\/(?:dashboards|reports)$/,
+    handler: (_p, _req, res) => json(res, 200, []),
+  },
   {
     method: "POST",
     pattern: /^\/keyword-inspections$/,
