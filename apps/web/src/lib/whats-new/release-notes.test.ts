@@ -160,12 +160,13 @@ describe("RELEASES", () => {
     expect(hasUnseenRelease("0.0.1", "2.5.0")).toBe(true);
   });
 
-  it("shows 0.0.2 first once the application is upgraded", () => {
-    expect(OPEN_SOURCE_RELEASES[0]).toMatchObject({
+  it("shows 0.0.2 first until the next release and then shows the AppTweak changes", () => {
+    expect(releasesUpTo(OPEN_SOURCE_RELEASES, "0.0.2")[0]).toMatchObject({
       version: "0.0.2",
       date: "2026-12-30",
     });
     expect(latestShown(OPEN_SOURCE_RELEASES, "0.0.2")).toBe("0.0.2");
+    expect(latestShown(OPEN_SOURCE_RELEASES, "0.0.3")).toBe("0.0.3");
     expect(hasUnseenRelease("0.0.2", "0.0.1")).toBe(true);
   });
 
