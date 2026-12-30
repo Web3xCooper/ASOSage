@@ -47,7 +47,7 @@
   "clipboardBlocked": "浏览器阻止了剪贴板访问",
   "alreadyUpToDate": "已是最新",
   "aiAnalysisPanel": {
-    "analyzed": "已分析"
+    "analyzedWithModel": "已于 <when></when> 使用 {model} 分析"
   },
   "auditBenchmarks": {
     "trackAFewRivalsAnd": "竞品"

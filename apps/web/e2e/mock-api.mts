@@ -2693,6 +2693,8 @@ function auditFor(id: string, req: IncomingMessage, res: ServerResponse): void {
   }
   if (run === "running") {
     const failing = hasCookie(req, "e2e_ai_fail", "1");
+    const analyzedAt = new Date().toISOString();
+    const creative = APP_AUDIT.creative;
     json(
       res,
       200,
@@ -2709,10 +2711,10 @@ function auditFor(id: string, req: IncomingMessage, res: ServerResponse): void {
         : {
             ...base,
             overall: (base.overall ?? 0) + 3,
-            creative: APP_AUDIT.creative,
+            creative: creative ? { ...creative, analyzedAt } : null,
             ai: {
               ...configured,
-              generatedAt: new Date().toISOString(),
+              generatedAt: analyzedAt,
               run: runState(req, "completed"),
             },
           },
