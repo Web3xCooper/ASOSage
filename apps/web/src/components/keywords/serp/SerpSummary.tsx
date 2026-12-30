@@ -190,7 +190,9 @@ function PlacementsValue({
       {translateKeywords.rich("serpTitlePlacements", {
         matches: String(placements.inTitle),
         total: String(placements.of),
-        value: (text) => <Value>{text}</Value>,
+        value: (text) => (
+          <Value key={`${placements.inTitle}/${placements.of}`}>{text}</Value>
+        ),
         note: (text) => <Note>{text}</Note>,
       })}
       <SecondLine placements={placements} store={store} />

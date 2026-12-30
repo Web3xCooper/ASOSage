@@ -1367,9 +1367,7 @@ test.describe("Track keeps focus", () => {
       .getByRole("button", { name: "Track" });
 
   test.beforeEach(({ request }) =>
-    request.post(
-      `http://localhost:4100/__reset/competitors/${APP_GP_DETAIL.id}`,
-    ),
+    request.post(`${MOCK_API_URL}/__reset/competitors/${APP_GP_DETAIL.id}`),
   );
 
   test("Track keeps focus while it adds a competitor", async ({ page }) => {
@@ -1543,10 +1541,9 @@ test.describe("keyword bulk actions keep focus", () => {
     page.getByRole("checkbox", { name: "Select all keywords" });
 
   test.beforeEach(async ({ request }) => {
-    await request.post(
-      `http://localhost:${process.env.MOCK_API_PORT ?? 4100}/__reset/keywords/app-bulk-focus`,
-      { failOnStatusCode: true },
-    );
+    await request.post(`${MOCK_API_URL}/__reset/keywords/app-bulk-focus`, {
+      failOnStatusCode: true,
+    });
   });
 
   test("Pause keeps focus while it runs and hands it to the table", async ({

@@ -30,7 +30,7 @@
   "scoreHistory": "评分历史",
   "noChangeIsWaitingOnYouRightNow": "当前无需修改。",
   "theScoreIsNotAvailableYet": "评分暂不可用。",
-  "score": "评分",
+  "score": "评分 <figure>{score}</figure>",
   "featuringReadiness": "商店推荐准备度",
   "provisional": "暂定",
   "asoScore": "ASO 评分",

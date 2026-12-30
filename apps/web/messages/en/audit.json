@@ -30,7 +30,7 @@
   "scoreHistory": "Score history",
   "noChangeIsWaitingOnYouRightNow": "No change is waiting on you right now.",
   "theScoreIsNotAvailableYet": "The score is not available yet.",
-  "score": "Score",
+  "score": "Score <figure>{score}</figure>",
   "featuringReadiness": "Featuring readiness",
   "provisional": "Provisional",
   "asoScore": "ASO score",

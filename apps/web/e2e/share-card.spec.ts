@@ -242,16 +242,29 @@ test.describe("rankings", () => {
     await openShare(page);
     const { mark } = cardLayout("landscape", ALL_PARTS);
 
+    const centerOfBrandMark = await page.evaluate(async ({ width, height }) => {
+      const image = new Image();
+      image.src = "/brand/mark.png";
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext("2d");
+      if (context === null) throw new Error("No 2d canvas context");
+      context.drawImage(image, 0, 0, width, height);
+      return Array.from(
+        context.getImageData(width / 2, height / 2, 1, 1).data.slice(0, 3),
+      );
+    }, mark);
     await expect
-      .poll(async () => {
-        const [red] = await canvasPixel(
+      .poll(() =>
+        canvasPixel(
           preview(page),
-          mark.x + 3,
+          mark.x + mark.width / 2,
           mark.y + mark.height / 2,
-        );
-        return red;
-      })
-      .toBeLessThan(100);
+        ),
+      )
+      .toEqual(centerOfBrandMark);
     await expect(dialog(page).getByRole("switch")).toHaveCount(2);
   });
 
