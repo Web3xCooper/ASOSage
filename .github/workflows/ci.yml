@@ -310,6 +310,8 @@ jobs:
       - run: pnpm --filter api run test:shutdown
 
   pipeline-benchmark:
+    needs: [test-matrix, checks]
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -338,6 +340,8 @@ jobs:
         run: pnpm run bench:stack:down
 
   backup-drill:
+    needs: [test-matrix, checks]
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
