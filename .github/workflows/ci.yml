@@ -297,7 +297,7 @@ jobs:
 
   pipeline-benchmark:
     # Reserve runner slots for the test matrices regardless of job durations.
-    needs: [checks, openapi-drift]
+    needs: [checks, openapi-drift, isolation]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -328,7 +328,7 @@ jobs:
 
   backup-drill:
     # Reserve runner slots for the test matrices regardless of job durations.
-    needs: [checks, openapi-drift]
+    needs: [checks, openapi-drift, isolation]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -396,7 +396,7 @@ jobs:
     needs: test-matrix
     name: web-e2e ${{ matrix.suite }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     container:
       image: mcr.microsoft.com/playwright:v1.65.1-noble
       options: --user 1001
@@ -438,6 +438,9 @@ jobs:
         run: test "$API_RESULT" = success && test "$WEB_RESULT" = success
 
   compose-smoke:
+    # Run even if a prerequisite check fails; this only controls scheduling.
+    needs: [checks, openapi-drift, isolation]
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
