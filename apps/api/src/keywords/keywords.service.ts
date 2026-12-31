@@ -105,12 +105,13 @@ export class KeywordsService {
     );
     const keywordIds = rows.map((row) => row.keywordId);
     const today = utcDayOf(new Date());
+    const needsCompetitors = options.competitorFacts || options.topApps;
     const [
       facts,
       serpDays,
       hold,
       acquisitions,
-      competitors,
+      competitorsWithoutBrands,
       topAppRows,
       fusion,
     ] = await Promise.all([
@@ -121,7 +122,7 @@ export class KeywordsService {
         {
           coverage: options.coverageFacts,
           marks: options.listingMarks,
-          brand: options.brandFacts,
+          brand: options.brandFacts ? app : undefined,
         },
       ),
       loadSerpDays(this.prisma, keywordIds),
@@ -135,7 +136,7 @@ export class KeywordsService {
             rows.map((row) => row.keyword.text),
           )
         : null,
-      options.competitorFacts || options.topApps
+      needsCompetitors && !options.brandFacts
         ? this.competitorStoreAppIds(appId)
         : null,
       options.topApps ? loadTopAppRows(this.prisma, keywordIds, today) : null,
@@ -147,6 +148,10 @@ export class KeywordsService {
           )
         : null,
     ]);
+    const competitors = needsCompetitors
+      ? (competitorsWithoutBrands ??
+        new Set(facts.brandCompetitors?.map(({ storeAppId }) => storeAppId)))
+      : null;
     const volatility = volatilities(serpDays);
     const rivals =
       options.competitorFacts && competitors
