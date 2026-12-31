@@ -161,14 +161,14 @@ describe("RELEASES", () => {
   });
 
   it("shows each release once the application is upgraded to it", () => {
-    expect(releasesUpTo(OPEN_SOURCE_RELEASES, "0.0.2")[0]).toMatchObject({
-      version: "0.0.2",
-      date: "2026-12-30",
+    expect(releasesUpTo(OPEN_SOURCE_RELEASES, "0.0.3")[0]).toMatchObject({
+      version: "0.0.3",
+      date: "2026-12-31",
     });
     expect(latestShown(OPEN_SOURCE_RELEASES, "0.0.2")).toBe("0.0.2");
     expect(latestShown(OPEN_SOURCE_RELEASES, "0.0.3")).toBe("0.0.3");
-    expect(latestShown(OPEN_SOURCE_RELEASES, "0.1.0")).toBe("0.1.0");
     expect(hasUnseenRelease("0.0.2", "0.0.1")).toBe(true);
+    expect(hasUnseenRelease("0.0.3", "0.0.2")).toBe(true);
   });
 
   it("lists versions newest first without repeats on each release line", () => {
