@@ -1,3 +1,4 @@
+import { NotFoundException } from '@nestjs/common';
 import { Queue } from 'bullmq';
 import { utcDayOf } from '@asobeast/shared';
 import { Store } from '@prisma/client';
@@ -543,7 +544,20 @@ describe('KeywordsService.compare', () => {
   const buildPrisma = () => ({
     app: {
       findFirst: jest.fn().mockResolvedValue({ id: 'app1' }),
-      findMany: jest.fn().mockResolvedValue([{ id: 'rival', name: 'Rival' }]),
+      findMany: jest.fn().mockResolvedValue([
+        {
+          id: 'app1',
+          name: 'Own',
+          store: 'APP_STORE',
+          primaryAppId: null,
+        },
+        {
+          id: 'rival',
+          name: 'Rival',
+          store: 'APP_STORE',
+          primaryAppId: 'app1',
+        },
+      ]),
     },
     trackedKeyword: {
       findMany: jest.fn().mockResolvedValue([
@@ -600,6 +614,16 @@ describe('KeywordsService.compare', () => {
     expect(result.rows[0].keywordId).toBe('kwGap');
   });
 
+  it('answers 404 when the app itself was not read with its competitors', async () => {
+    const prisma = buildPrisma();
+    prisma.app.findMany.mockResolvedValue([]);
+    const service = buildService(prisma);
+
+    await expect(service.compare('missing', false)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+
   it('filters private gaps by the fused rank without placing it in native export fields', async () => {
     const prisma = buildPrisma();
     prisma.keywordRanking.findMany.mockResolvedValue([]);
@@ -614,8 +638,10 @@ describe('KeywordsService.compare', () => {
       externalDataBudget: {
         findFirst: jest.fn().mockResolvedValue({
           activeConnectionId: 'active',
-          activeConnection: { status: 'active' },
         }),
+      },
+      externalDataConnection: {
+        findFirst: jest.fn().mockResolvedValue({ status: 'active' }),
       },
       externalDataSnapshot: {
         findMany: jest
