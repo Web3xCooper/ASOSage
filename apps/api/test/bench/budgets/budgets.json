@@ -68,6 +68,10 @@
       "p50Ms": 100,
       "statements": 14
     },
+    "GET /admin/support/workspaces/{workspaceId}/branding": {
+      "p50Ms": 100,
+      "statements": 8
+    },
     "GET /ai/status": {
       "p50Ms": 100,
       "statements": 3
@@ -444,6 +448,10 @@
       "p50Ms": 100,
       "statements": 4
     },
+    "GET /workspace/branding": {
+      "p50Ms": 100,
+      "statements": 5
+    },
     "GET /workspace/checklist": {
       "p50Ms": 100,
       "statements": 14
@@ -526,6 +534,10 @@
       "p50Ms": 100,
       "statements": 14
     },
+    "GET /admin/support/workspaces/{workspaceId}/branding": {
+      "p50Ms": 100,
+      "statements": 8
+    },
     "GET /ai/status": {
       "p50Ms": 100,
       "statements": 3
@@ -574,6 +586,10 @@
       "p50Ms": 100,
       "statements": 5
     },
+    "GET /apps/{id}/audit": {
+      "p50Ms": 13700,
+      "statements": 64
+    },
     "GET /apps/{id}/audit/history": {
       "p50Ms": 100,
       "statements": 5
@@ -593,6 +609,10 @@
     "GET /apps/{id}/competitors": {
       "p50Ms": 150,
       "statements": 6
+    },
+    "GET /apps/{id}/competitors/analysis": {
+      "p50Ms": 6950,
+      "statements": 26
     },
     "GET /apps/{id}/competitors/discovery": {
       "p50Ms": 6850,
@@ -893,6 +913,10 @@
     "GET /webhooks": {
       "p50Ms": 100,
       "statements": 4
+    },
+    "GET /workspace/branding": {
+      "p50Ms": 100,
+      "statements": 5
     },
     "GET /workspace/checklist": {
       "p50Ms": 100,
