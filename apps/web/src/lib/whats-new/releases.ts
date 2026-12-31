@@ -9,29 +9,31 @@ export const UPSTREAM_RELEASES: readonly Release[] = [
 
 export const OPEN_SOURCE_RELEASES: readonly Release[] = [
   {
-    version: "0.1.0",
-    date: "2026-12-30",
-    title: "Read the terms and privacy policy before signing in",
-    summary: "Both documents are now linked from the sign-in page.",
+    version: "0.0.3",
+    date: "2026-12-31",
+    title: "Clearer refreshes and faster keyword reads",
+    summary:
+      "AppTweak refreshes explain every result and charge, sign-in links lead to legal documents, and keyword pages use fewer database queries.",
     changes: [
       {
         kind: "new",
         title: "Legal links on the sign-in page",
         text: "Open the Terms of Service and Privacy Policy from the sign-in page in English or Simplified Chinese.",
       },
-    ],
-  },
-  {
-    version: "0.0.3",
-    date: "2026-12-30",
-    title: "See what happened in an AppTweak refresh",
-    summary:
-      "See which requests started, what data was saved and how many credits AppTweak reported.",
-    changes: [
       {
         kind: "fixed",
-        title: "Keep updates even when the charge is unknown",
-        text: "A refresh keeps usable data and explains what failed. Recheck an uncertain charge without sending another paid request.",
+        title: "Know what each AppTweak refresh changed",
+        text: "Each attempt shows its result, failure reason and reported charge. Usable data is kept, and an uncertain charge stays recorded for reconciliation.",
+      },
+      {
+        kind: "improved",
+        title: "Faster keyword comparisons and rankings",
+        text: "Keyword comparison, discovery and ranking screens now read the database more efficiently, and scheduled performance checks stay within their budgets.",
+      },
+      {
+        kind: "improved",
+        title: "More secure and reliable dependencies",
+        text: "Production packages, Stripe's API version, email delivery and grid layout components are up to date, including better handling of older email addresses with hidden characters.",
       },
     ],
   },
