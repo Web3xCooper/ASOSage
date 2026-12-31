@@ -404,6 +404,10 @@
       "p50Ms": 150,
       "statements": 24
     },
+    "GET /reporting/catalog": {
+      "p50Ms": 100,
+      "statements": 5
+    },
     "GET /review-reply-templates": {
       "p50Ms": 100,
       "statements": 4
